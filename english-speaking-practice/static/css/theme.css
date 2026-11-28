@@ -2413,3 +2413,13 @@ body.word-sheet-open {
   padding: 0.7rem 0 0.2rem;
   background: linear-gradient(to top, #fff 75%, rgba(255, 255, 255, 0));
 }
+
+.word-sheet-phonetic-head {
+  display: none;
+}
+
+.word-sheet-word {
+  padding: 0.4rem 0;
+  border-top: 1px dashed #dbe3ee;
+  border-bottom: 1px dashed #dbe3ee;
+}
