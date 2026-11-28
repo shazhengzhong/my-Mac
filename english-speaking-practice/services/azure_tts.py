@@ -224,6 +224,11 @@ class AzureTTSProvider:
         *,
         speed: str,
         style: str,
+        enable_subtitles: bool = False,
     ) -> TTSResult:
         """Synthesize an already-built IPA SSML document (syllable demo)."""
-        return self._speak_ssml(ssml_text, style=style)
+        return self._speak_ssml(
+            ssml_text,
+            style=style,
+            enable_subtitles=enable_subtitles,
+        )

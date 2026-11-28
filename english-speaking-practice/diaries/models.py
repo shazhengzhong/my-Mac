@@ -325,6 +325,7 @@ class WordTtsRender(models.Model):
     style = models.CharField(max_length=40)
     cache_key = models.CharField(max_length=64)
     char_count = models.PositiveIntegerField(default=0)
+    timings = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

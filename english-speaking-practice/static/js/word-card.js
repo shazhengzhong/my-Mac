@@ -54,6 +54,7 @@
   let requestId = 0;
   let audioRequestId = 0;
   let naturalRunId = 0;
+  let naturalTimers = [];
   let phonemeTileElements = [];
   let loop = false;
   let primed = false;
@@ -484,8 +485,14 @@
     }
   }
 
+  function clearNaturalTimers() {
+    naturalTimers.forEach((timer) => window.clearTimeout(timer));
+    naturalTimers = [];
+  }
+
   async function playSyllable(index) {
     naturalRunId += 1;
+    clearNaturalTimers();
     if (!activeCard || !activeCard.syllable_audio_urls[index]) {
       setStatus("这个音节暂时没有可用发音。", "warning");
       return;
@@ -509,6 +516,7 @@
 
   async function playPhoneme(index) {
     naturalRunId += 1;
+    clearNaturalTimers();
     if (
       !activeCard ||
       !Array.isArray(activeCard.phoneme_audio_urls) ||
@@ -534,37 +542,6 @@
     }
   }
 
-  function playAudioAndWait(url, durationMs) {
-    return new Promise((resolve) => {
-      let finished = false;
-      let timeoutId = null;
-      const done = () => {
-        if (finished) {
-          return;
-        }
-        finished = true;
-        if (timeoutId) {
-          window.clearTimeout(timeoutId);
-        }
-        audio.removeEventListener("ended", done);
-        audio.removeEventListener("error", done);
-        resolve();
-      };
-      audio.addEventListener("ended", done);
-      audio.addEventListener("error", done);
-      timeoutId = window.setTimeout(
-        done,
-        Math.max(600, Number(durationMs) || 1000) + 350,
-      );
-      audio.pause();
-      audio.loop = false;
-      audio.src = url;
-      audio.volume = 1;
-      audio.load();
-      audio.play().catch(done);
-    });
-  }
-
   async function playNaturalPhonics() {
     if (!activeCard || !activeCard.natural_phonics_url) {
       setStatus("这个单词暂时没有自然拼读音频。", "warning");
@@ -572,66 +549,76 @@
     }
     const card = activeCard;
     const run = ++naturalRunId;
+    clearNaturalTimers();
     setLoop(false);
-    setStatus("正在逐音拼读…", "loading");
-    const phonemeUrls = Array.isArray(card.phoneme_audio_urls)
-      ? card.phoneme_audio_urls
-      : [];
+    setStatus("正在自然拼读…", "loading");
     try {
-      const requests = phonemeUrls.map((url) => postJson(url));
-      const wordRequest = card.word_tts_url
-        ? postJson(card.word_tts_url)
-        : Promise.resolve(null);
-      const phonemePayloads = await Promise.all(requests);
-      const wordPayload = await wordRequest;
+      const payload = await postJson(card.natural_phonics_url);
       if (run !== naturalRunId || activeCard !== card) {
         return;
       }
-      for (let index = 0; index < phonemePayloads.length; index += 1) {
-        if (run !== naturalRunId || activeCard !== card) {
+      const timings = Array.isArray(payload.timings) ? payload.timings : [];
+      await playUrl(payload.audio_url, { autoplay: true });
+      if (run !== naturalRunId || activeCard !== card) {
+        return;
+      }
+      const units = timings.slice(0, phonemeTileElements.length);
+      units.forEach((timing, index) => {
+        const tile = phonemeTileElements[index];
+        if (!tile) {
           return;
         }
-        const tile = phonemeTileElements[index];
-        if (tile) {
-          tile.classList.add("is-playing");
-        }
-        await playAudioAndWait(
-          phonemePayloads[index].audio_url,
-          phonemePayloads[index].duration_ms,
+        const start = Math.max(0, Number(timing.start_ms) || 0);
+        const end = Math.max(start + 100, Number(timing.end_ms) || start + 100);
+        naturalTimers.push(
+          window.setTimeout(() => {
+            if (run === naturalRunId && activeCard === card) {
+              tile.classList.add("is-playing");
+            }
+          }, start),
         );
-        if (tile) {
-          tile.classList.remove("is-playing");
-        }
-        await new Promise((resolve) => window.setTimeout(resolve, 90));
-      }
-      if (wordPayload && wordPayload.audio_url) {
-        wordElement.classList.add("is-playing");
-        await playAudioAndWait(
-          wordPayload.audio_url,
-          wordPayload.duration_ms,
+        naturalTimers.push(
+          window.setTimeout(() => {
+            tile.classList.remove("is-playing");
+          }, end),
         );
-        wordElement.classList.remove("is-playing");
+      });
+      const wordTiming = timings[timings.length - 1];
+      if (wordTiming) {
+        naturalTimers.push(
+          window.setTimeout(() => {
+            if (run === naturalRunId && activeCard === card) {
+              wordElement.classList.add("is-playing");
+            }
+          }, Number(wordTiming.start_ms) || 0),
+        );
+        naturalTimers.push(
+          window.setTimeout(() => {
+            wordElement.classList.remove("is-playing");
+          }, Number(wordTiming.end_ms) || 0),
+        );
       }
-      if (run === naturalRunId) {
-        setStatus("");
-      }
+      naturalTimers.push(
+        window.setTimeout(() => {
+          if (run === naturalRunId) {
+            phonemeTileElements.forEach((tile) => {
+              tile.classList.remove("is-playing");
+            });
+            wordElement.classList.remove("is-playing");
+            setStatus("");
+          }
+        }, Math.max(800, Number(payload.duration_ms) || 1000) + 250),
+      );
     } catch (error) {
       if (run === naturalRunId) {
-        try {
-          const payload = await postJson(card.natural_phonics_url);
-          await playUrl(payload.audio_url, { autoplay: true });
-        } catch (fallbackError) {
-          setStatus(
-            fallbackError.message || "自然拼读生成失败，请重试。",
-            "error",
-          );
-        }
+        setStatus(error.message || "自然拼读生成失败，请重试。", "error");
       }
     }
   }
 
   async function playSyllableSequence() {
     naturalRunId += 1;
+    clearNaturalTimers();
     if (!activeCard || !activeCard.syllable_sequence_url) {
       setStatus("这个单词暂时没有可用的拼读音频。", "warning");
       return;

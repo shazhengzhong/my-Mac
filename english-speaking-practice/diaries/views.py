@@ -1774,8 +1774,8 @@ def _azure_natural_phonics_payload(
             f"{escape(phoneme)}</phoneme>"
         )
         if index + 1 < len(phonemes):
-            parts.append('<break time="120ms"/>')
-    parts.append('<break time="400ms"/>')
+            parts.append('<break time="30ms"/>')
+    parts.append('<break time="250ms"/>')
     parts.append(escape(word.strip()))
 
     language = "en-GB" if provider.voice.startswith("en-GB") else "en-US"
@@ -1796,7 +1796,7 @@ def _azure_natural_phonics_payload(
         speed="word",
         rate=provider.speech_rate("word"),
         text=word + "|" + "|".join(phonemes),
-        context=f"{accent}|azure-ipa-natural:v2",
+        context=f"{accent}|azure-ipa-natural:v3",
     )
     existing = (
         WordTtsRender.objects.filter(
@@ -1816,6 +1816,7 @@ def _azure_natural_phonics_payload(
                 ),
                 "cached": True,
                 "duration_ms": existing.audio.duration_ms,
+                "timings": existing.timings or [],
             },
             None,
         )
@@ -1825,6 +1826,7 @@ def _azure_natural_phonics_payload(
             ssml_text,
             speed="word",
             style="phonics_azure_ipa_natural",
+            enable_subtitles=True,
         )
         render = create_word_tts_render(
             owner=request.user,
@@ -1833,6 +1835,7 @@ def _azure_natural_phonics_payload(
             word=word,
             result=result,
             cache_key=cache_key,
+            timings=result.timings,
         )
     except TTSQuotaExceeded as exc:
         logger.warning("Azure natural phonics quota exhausted for %r: %s", word, exc)
@@ -1863,6 +1866,7 @@ def _azure_natural_phonics_payload(
             ),
             "cached": False,
             "duration_ms": render.audio.duration_ms,
+            "timings": list(render.timings or []),
         },
         None,
     )

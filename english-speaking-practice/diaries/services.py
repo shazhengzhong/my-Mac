@@ -462,6 +462,7 @@ def create_word_tts_render(
     word: str,
     result,
     cache_key: str,
+    timings=(),
 ) -> WordTtsRender:
     """Store a per-user word pronunciation and roll back the file on DB failure."""
     if (sentence is None) == (lookup is None):
@@ -496,6 +497,7 @@ def create_word_tts_render(
                 style=result.style,
                 cache_key=cache_key,
                 char_count=len(word),
+                timings=list(timings or ()),
             )
     except Exception:
         remove_private_bytes(relative_path)
