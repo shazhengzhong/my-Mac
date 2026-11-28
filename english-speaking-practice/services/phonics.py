@@ -260,10 +260,19 @@ def _load_human_samples(filename: str) -> tuple[array, int]:
         raise PhonicsError("真人音素库缺少这个音的录音。")
     try:
         with wave.open(str(path), "rb") as audio:
-            if audio.getnchannels() != 1 or audio.getsampwidth() != 2:
+            channels = audio.getnchannels()
+            if channels not in (1, 2) or audio.getsampwidth() != 2:
                 raise PhonicsError("真人音素录音格式不支持。")
             samples = array("h")
             samples.frombytes(audio.readframes(audio.getnframes()))
+            if channels == 2:
+                samples = array(
+                    "h",
+                    (
+                        (samples[index] + samples[index + 1]) // 2
+                        for index in range(0, len(samples) - 1, 2)
+                    ),
+                )
             rate = audio.getframerate()
     except (wave.Error, EOFError) as exc:
         raise PhonicsError("真人音素录音读取失败。") from exc
@@ -317,6 +326,57 @@ def _human_phoneme_audio(phoneme: str) -> tuple[bytes, int]:
         samples, rate = _load_human_samples(filename)
         samples = _cap_samples(samples, rate)
     return samples.tobytes(), rate
+
+
+def generate_blended_phoneme_audio(
+    data: PhonicsData,
+    *,
+    crossfade_ms: int = 18,
+) -> tuple[bytes, list[dict], int]:
+    """Blend human pure phonemes into one fluent phonics stream."""
+    if not data.phonemes:
+        raise PhonicsError("这个单词还没有音素数据。")
+    result: array = array("h")
+    rate = 22050
+    timings: list[dict] = []
+    for index, phoneme in enumerate(data.phonemes):
+        audio, sample_rate = _human_phoneme_audio(phoneme)
+        rate = sample_rate
+        samples = array("h")
+        samples.frombytes(audio)
+        if not result:
+            start_sample = 0
+            result.extend(samples)
+        else:
+            fade = min(
+                len(result),
+                len(samples),
+                max(1, int(sample_rate * crossfade_ms / 1000)),
+            )
+            start_sample = max(0, len(result) - fade)
+            for offset in range(fade):
+                blend = (offset + 1) / fade
+                position = len(result) - fade + offset
+                result[position] = int(
+                    result[position] * (1 - blend) + samples[offset] * blend
+                )
+            result.extend(samples[fade:])
+        timings.append(
+            {
+                "word": phoneme,
+                "start_ms": int(start_sample / sample_rate * 1000),
+                "end_ms": int(len(result) / sample_rate * 1000),
+            }
+        )
+    if not result:
+        raise PhonicsError("真人音素音频为空。")
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as output:
+        output.setnchannels(1)
+        output.setsampwidth(2)
+        output.setframerate(rate)
+        output.writeframes(result.tobytes())
+    return buffer.getvalue(), timings, int(len(result) / rate * 1000)
 
 
 def generate_single_phoneme_audio(phoneme: str) -> tuple[bytes, str, int]:

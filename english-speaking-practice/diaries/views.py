@@ -40,6 +40,7 @@ from services.ocr import (
 from services.phonics import (
     HUMAN_VOICE,
     PhonicsError,
+    generate_blended_phoneme_audio,
     generate_phoneme_audio,
     generate_single_phoneme_audio,
     phonics_for_word,
@@ -1548,7 +1549,9 @@ def _human_natural_phonics_payload(
     """Human phoneme recordings blended into the Azure whole-word reading."""
     data = phonics_for_word(word, accent)
     try:
-        phoneme_wav, _voice, _phoneme_duration = generate_phoneme_audio(data)
+        phoneme_wav, unit_timings, blend_duration = (
+            generate_blended_phoneme_audio(data)
+        )
     except PhonicsError:
         return None
     source = _word_source_render(
@@ -1565,7 +1568,7 @@ def _human_natural_phonics_payload(
         word_wav = read_private_bytes(source.audio.relative_path)
         combined, duration_ms = combine_wavs(
             [phoneme_wav, word_wav],
-            pause_ms=400,
+            pause_ms=250,
         )
     except (OSError, ValueError, SyllableAudioError):
         return None
@@ -1578,7 +1581,7 @@ def _human_natural_phonics_payload(
         speed="word",
         rate=0,
         text=word + "|" + "|".join(data.phonemes),
-        context=f"{accent}|human-natural:v1|{source.cache_key}",
+        context=f"{accent}|human-natural:v2|{source.cache_key}",
     )
     existing = (
         WordTtsRender.objects.filter(
@@ -1598,9 +1601,18 @@ def _human_natural_phonics_payload(
                 ),
                 "cached": True,
                 "duration_ms": existing.audio.duration_ms,
+                "timings": existing.timings or [],
             },
             None,
         )
+    word_start_ms = blend_duration + 250
+    timings = list(unit_timings) + [
+        {
+            "word": word.strip(),
+            "start_ms": word_start_ms,
+            "end_ms": max(word_start_ms + 1, duration_ms),
+        }
+    ]
     result = TTSResult(
         data=combined,
         content_type="audio/wav",
@@ -1610,6 +1622,7 @@ def _human_natural_phonics_payload(
         model="ipa+azure-word",
         voice=HUMAN_VOICE,
         style="phonics_human_natural",
+        timings=tuple(timings),
     )
     try:
         render = create_word_tts_render(
@@ -1619,6 +1632,7 @@ def _human_natural_phonics_payload(
             word=word,
             result=result,
             cache_key=cache_key,
+            timings=timings,
         )
     except IntegrityError:
         render = (
@@ -1643,6 +1657,7 @@ def _human_natural_phonics_payload(
             ),
             "cached": False,
             "duration_ms": render.audio.duration_ms,
+            "timings": list(render.timings or []),
         },
         None,
     )
@@ -2187,7 +2202,7 @@ def word_phoneme_audio(request, token_id, index):
             {"ok": False, "error": "这个音素不存在。"},
             status=400,
         )
-    payload = _azure_single_phoneme_payload(
+    payload = _human_single_phoneme_payload(
         request,
         word=token.surface,
         accent=data.accent,
@@ -2195,7 +2210,7 @@ def word_phoneme_audio(request, token_id, index):
         sentence=token.sentence,
     )
     if payload is None:
-        payload = _human_single_phoneme_payload(
+        payload = _azure_single_phoneme_payload(
             request,
             word=token.surface,
             accent=data.accent,
@@ -3026,7 +3041,7 @@ def _phonics_audio_response(request, *, token=None, lookup=None, mode):
     )
 
     if mode == "natural":
-        payload = _azure_natural_phonics_payload(
+        payload = _human_natural_phonics_payload(
             request,
             word=display_word,
             accent=data.accent,
@@ -3034,7 +3049,7 @@ def _phonics_audio_response(request, *, token=None, lookup=None, mode):
             lookup=lookup if lookup is not None else None,
         )
         if payload is None:
-            payload = _human_natural_phonics_payload(
+            payload = _azure_natural_phonics_payload(
                 request,
                 word=display_word,
                 accent=data.accent,
