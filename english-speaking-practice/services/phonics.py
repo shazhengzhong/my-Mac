@@ -127,18 +127,33 @@ def phonics_syllables(display_word: str) -> tuple[str, ...]:
     doubled boundary consonant is moved; ordinary ``wa·ter`` stays unchanged.
     """
     parts = list(syllables_for_word(display_word))
-    for index in range(len(parts) - 1):
+    vowels = set("aeiou")
+    index = 0
+    while index < len(parts) - 1:
         left = parts[index]
         right = parts[index + 1]
-        if (
-            len(left) >= 2
+        if not (
+            len(left) >= 3
             and right
             and left[-1].isalpha()
             and right[0].isalpha()
-            and left[-1].lower() == right[0].lower()
         ):
+            index += 1
+            continue
+        moved = False
+        # A single consonant before a vowel belongs to the next syllable:
+        # fam·i·ly -> fa·mi·ly, fort·a -> for·ta.
+        if right[0].lower() in vowels and left[-1].lower() not in vowels:
             parts[index] = left[:-1]
             parts[index + 1] = left[-1] + right
+            moved = True
+        # A doubled consonant keeps its first letter with the next syllable:
+        # tab·by -> ta·bby.
+        elif left[-1].lower() == right[0].lower():
+            parts[index] = left[:-1]
+            parts[index + 1] = left[-1] + right
+            moved = True
+        index += 0 if moved else 1
     return tuple(part for part in parts if part)
 
 
@@ -302,6 +317,19 @@ def _human_phoneme_audio(phoneme: str) -> tuple[bytes, int]:
         samples, rate = _load_human_samples(filename)
         samples = _cap_samples(samples, rate)
     return samples.tobytes(), rate
+
+
+def generate_single_phoneme_audio(phoneme: str) -> tuple[bytes, str, int]:
+    """Return one human IPA phoneme recording as WAV."""
+    audio, rate = _human_phoneme_audio(phoneme)
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as output:
+        output.setnchannels(1)
+        output.setsampwidth(2)
+        output.setframerate(rate)
+        output.writeframes(audio)
+    duration_ms = int(len(audio) / (rate * 2) * 1000)
+    return buffer.getvalue(), HUMAN_VOICE, max(1, duration_ms)
 
 
 def generate_phoneme_audio(data: PhonicsData) -> tuple[bytes, str, int]:

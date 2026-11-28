@@ -41,6 +41,7 @@ from services.phonics import (
     HUMAN_VOICE,
     PhonicsError,
     generate_phoneme_audio,
+    generate_single_phoneme_audio,
     phonics_for_word,
     syllable_audio_text,
     syllables_for_word,
@@ -54,6 +55,7 @@ from services.pronunciation import (
 from services.syllable_audio import (
     SyllableAudioError,
     build_sequence,
+    combine_wavs,
     slice_word_audio,
 )
 from services.translation import TranslationError, get_translator
@@ -1526,6 +1528,213 @@ def _azure_ipa_syllable_payload(
     )
 
 
+def _human_natural_phonics_payload(
+    request,
+    *,
+    word,
+    accent,
+    sentence=None,
+    lookup=None,
+):
+    """Human phoneme recordings blended into the Azure whole-word reading."""
+    data = phonics_for_word(word, accent)
+    try:
+        phoneme_wav, _voice, _phoneme_duration = generate_phoneme_audio(data)
+    except PhonicsError:
+        return None
+    source = _word_source_render(
+        request,
+        word=word,
+        accent=accent,
+        sentence=sentence,
+        lookup=lookup,
+        source_text=lookup.word if lookup is not None else word,
+    )
+    if source is None:
+        return None
+    try:
+        word_wav = read_private_bytes(source.audio.relative_path)
+        combined, duration_ms = combine_wavs(
+            [phoneme_wav, word_wav],
+            pause_ms=400,
+        )
+    except (OSError, ValueError, SyllableAudioError):
+        return None
+
+    cache_key = tts_cache_key(
+        provider="human_phonics",
+        model="ipa+azure-word",
+        voice=HUMAN_VOICE,
+        style="phonics_human_natural",
+        speed="word",
+        rate=0,
+        text=word + "|" + "|".join(data.phonemes),
+        context=f"{accent}|human-natural:v1|{source.cache_key}",
+    )
+    existing = (
+        WordTtsRender.objects.filter(
+            owner=request.user,
+            cache_key=cache_key,
+        )
+        .select_related("audio")
+        .first()
+    )
+    if existing is not None:
+        return (
+            {
+                "ok": True,
+                "audio_url": reverse(
+                    "serve_audio_asset",
+                    args=[existing.audio_id],
+                ),
+                "cached": True,
+                "duration_ms": existing.audio.duration_ms,
+            },
+            None,
+        )
+    result = TTSResult(
+        data=combined,
+        content_type="audio/wav",
+        extension="wav",
+        duration_ms=duration_ms,
+        provider="human_phonics",
+        model="ipa+azure-word",
+        voice=HUMAN_VOICE,
+        style="phonics_human_natural",
+    )
+    try:
+        render = create_word_tts_render(
+            owner=request.user,
+            sentence=sentence,
+            lookup=lookup,
+            word=word,
+            result=result,
+            cache_key=cache_key,
+        )
+    except IntegrityError:
+        render = (
+            WordTtsRender.objects.filter(
+                owner=request.user,
+                cache_key=cache_key,
+            )
+            .select_related("audio")
+            .first()
+        )
+        if render is None:
+            return None
+    except Exception:
+        logger.exception("Human natural phonics failed for %r", word)
+        return None
+    return (
+        {
+            "ok": True,
+            "audio_url": reverse(
+                "serve_audio_asset",
+                args=[render.audio_id],
+            ),
+            "cached": False,
+            "duration_ms": render.audio.duration_ms,
+        },
+        None,
+    )
+
+
+def _human_single_phoneme_payload(
+    request,
+    *,
+    word,
+    accent,
+    index,
+    sentence=None,
+    lookup=None,
+):
+    data = phonics_for_word(word, accent)
+    phonemes = list(data.phonemes)
+    if index < 0 or index >= len(phonemes):
+        return None
+    phoneme = phonemes[index]
+    try:
+        wav, voice, duration_ms = generate_single_phoneme_audio(phoneme)
+    except PhonicsError:
+        return None
+    cache_key = tts_cache_key(
+        provider="human_phoneme",
+        model="ipa",
+        voice=voice,
+        style="phonics_single_phoneme",
+        speed="word",
+        rate=0,
+        text=f"{word}|{index}|{phoneme}",
+        context=f"{accent}|human-phoneme:v1",
+    )
+    existing = (
+        WordTtsRender.objects.filter(
+            owner=request.user,
+            cache_key=cache_key,
+        )
+        .select_related("audio")
+        .first()
+    )
+    if existing is not None:
+        return (
+            {
+                "ok": True,
+                "audio_url": reverse(
+                    "serve_audio_asset",
+                    args=[existing.audio_id],
+                ),
+                "cached": True,
+                "duration_ms": existing.audio.duration_ms,
+            },
+            None,
+        )
+    result = TTSResult(
+        data=wav,
+        content_type="audio/wav",
+        extension="wav",
+        duration_ms=duration_ms,
+        provider="human_phoneme",
+        model="ipa",
+        voice=voice,
+        style="phonics_single_phoneme",
+    )
+    try:
+        render = create_word_tts_render(
+            owner=request.user,
+            sentence=sentence,
+            lookup=lookup,
+            word=word,
+            result=result,
+            cache_key=cache_key,
+        )
+    except IntegrityError:
+        render = (
+            WordTtsRender.objects.filter(
+                owner=request.user,
+                cache_key=cache_key,
+            )
+            .select_related("audio")
+            .first()
+        )
+        if render is None:
+            return None
+    except Exception:
+        logger.exception("Human phoneme failed for %r", word)
+        return None
+    return (
+        {
+            "ok": True,
+            "audio_url": reverse(
+                "serve_audio_asset",
+                args=[render.audio_id],
+            ),
+            "cached": False,
+            "duration_ms": render.audio.duration_ms,
+        },
+        None,
+    )
+
+
 def _azure_natural_phonics_payload(
     request,
     *,
@@ -1963,13 +2172,21 @@ def word_phoneme_audio(request, token_id, index):
             {"ok": False, "error": "这个音素不存在。"},
             status=400,
         )
-    payload = _azure_single_phoneme_payload(
+    payload = _human_single_phoneme_payload(
         request,
         word=token.surface,
         accent=data.accent,
         index=index,
         sentence=token.sentence,
     )
+    if payload is None:
+        payload = _azure_single_phoneme_payload(
+            request,
+            word=token.surface,
+            accent=data.accent,
+            index=index,
+            sentence=token.sentence,
+        )
     if payload is None:
         return JsonResponse(
             {"ok": False, "error": "这个音素暂时没有可用发音。"},
@@ -2794,13 +3011,21 @@ def _phonics_audio_response(request, *, token=None, lookup=None, mode):
     )
 
     if mode == "natural":
-        payload = _azure_natural_phonics_payload(
+        payload = _human_natural_phonics_payload(
             request,
             word=display_word,
             accent=data.accent,
             sentence=token.sentence if token is not None else None,
             lookup=lookup if lookup is not None else None,
         )
+        if payload is None:
+            payload = _azure_natural_phonics_payload(
+                request,
+                word=display_word,
+                accent=data.accent,
+                sentence=token.sentence if token is not None else None,
+                lookup=lookup if lookup is not None else None,
+            )
         if payload is not None:
             body, status = payload
             return JsonResponse(body, status=status)

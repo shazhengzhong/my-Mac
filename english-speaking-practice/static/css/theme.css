@@ -2250,3 +2250,27 @@ body.word-sheet-open {
   outline: 2px solid #bfdbfe;
   outline-offset: 1px;
 }
+
+.word-ipa-part {
+  font: inherit;
+}
+
+.word-ipa-part + .word-ipa-part {
+  margin-left: 0.02em;
+}
+
+.word-sheet-ipa .word-part-0 {
+  color: #2563eb;
+}
+
+.word-sheet-ipa .word-part-1 {
+  color: #d94f3d;
+}
+
+.word-sheet-ipa .word-part-2 {
+  color: #0f9f8f;
+}
+
+.word-sheet-ipa .word-part-3 {
+  color: #b76b00;
+}

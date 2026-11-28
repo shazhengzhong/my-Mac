@@ -341,6 +341,32 @@
     });
   }
 
+  function renderIPA(data) {
+    ipaElement.replaceChildren();
+    if (!data.ipa) {
+      ipaElement.textContent = "音标未收录";
+      return;
+    }
+    const phonetic = Array.isArray(data.phonetic_syllables)
+      ? data.phonetic_syllables
+      : [];
+    const parts = phonetic.length
+      ? phonetic.map((item) => item.ipa)
+      : [data.ipa];
+    const slashStart = document.createElement("span");
+    slashStart.textContent = "/";
+    ipaElement.appendChild(slashStart);
+    parts.forEach((part, index) => {
+      const span = document.createElement("span");
+      span.className = `word-ipa-part word-part-${index % 4}`;
+      span.textContent = part;
+      ipaElement.appendChild(span);
+    });
+    const slashEnd = document.createElement("span");
+    slashEnd.textContent = "/";
+    ipaElement.appendChild(slashEnd);
+  }
+
   function renderSyllables(data) {
     if (!syllablesSection || !syllableList) {
       return;
@@ -429,7 +455,7 @@
       phonemes.forEach((phoneme, index) => {
         const tile = document.createElement("button");
         tile.type = "button";
-        tile.className = "word-phoneme-tile";
+        tile.className = `word-phoneme-tile word-part-${index % 4}`;
         tile.textContent = `/${phoneme}/`;
         tile.disabled = !phonemeUrls[index];
         tile.setAttribute("aria-label", `播放音素 ${phoneme}`);
@@ -552,7 +578,7 @@
       audioUrl: "",
     };
     renderWord(data);
-    ipaElement.textContent = data.ipa ? `/${data.ipa}/` : "音标未收录";
+    renderIPA(data);
     renderSenses(data);
     configureAssess(data);
     renderSyllables(data);

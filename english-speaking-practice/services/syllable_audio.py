@@ -319,6 +319,25 @@ def slice_word_audio(word: str, accent: str, audio: bytes) -> SlicedWord:
     )
 
 
+def combine_wavs(
+    parts: list[bytes],
+    *,
+    pause_ms: int = 400,
+    rate: int = PLAYBACK_RATE,
+) -> tuple[bytes, int]:
+    """Decode, resample and concatenate WAV parts with a short silence."""
+    if not parts:
+        raise SyllableAudioError("没有可拼接的音频。")
+    silence = b"\x00\x00" * int(pause_ms * rate / 1000)
+    pcm_parts: list[bytes] = []
+    for index, part in enumerate(parts):
+        if index:
+            pcm_parts.append(silence)
+        pcm_parts.append(_decode_pcm(part, rate))
+    combined = b"".join(pcm_parts)
+    return pcm_to_wav(combined), _duration_ms(combined)
+
+
 def build_sequence(sliced: SlicedWord) -> tuple[bytes, int]:
     """Concatenate syllable clips, then the original whole-word reading."""
     if not sliced.clips:

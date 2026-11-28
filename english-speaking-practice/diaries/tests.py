@@ -169,6 +169,8 @@ class PronunciationServiceTests(TestCase):
         self.assertEqual(us.syllables, ("wa", "ter"))
         tabby = phonics_for_word("tabby", "us")
         self.assertEqual(tabby.syllables, ("ta", "bby"))
+        family = phonics_for_word("family", "us")
+        self.assertEqual(family.syllables, ("fa", "mi", "ly"))
         self.assertEqual(us.ipa, "ˈwɔtər")
         self.assertEqual(us.phonemes, ("w", "ɔ", "t", "ər"))
         self.assertEqual(syllable_audio_text(us), "wa. ter. water.")
