@@ -371,6 +371,9 @@
     syllablesSection.hidden = false;
 
     const showWritten = Boolean(phonetic.length) && written.length >= 2;
+    const labels = phonetic.length
+      ? phonetic.map((item) => item.ipa)
+      : written;
     const syllableUrls = Array.isArray(data.syllable_audio_urls)
       ? data.syllable_audio_urls
       : [];
@@ -402,9 +405,6 @@
       phoneticHead.textContent = phonetic.length ? "音标音节" : "音节";
     }
 
-    const labels = phonetic.length
-      ? phonetic.map((item) => item.ipa)
-      : written;
     labels.forEach((label, index) => {
       const button = document.createElement("button");
       button.type = "button";
