@@ -965,6 +965,7 @@ def word_card(request, token_id):
             ),
             "syllables": syllables,
             "phonetic_syllables": phonetic_syllables,
+            "phonemes": list(phonics.phonemes),
             "senses": senses,
             "warning": warning,
             "tts_ready": tts["ready"],
@@ -973,6 +974,20 @@ def word_card(request, token_id):
             "assess_url": reverse("assess_word", args=[token.id]),
             "syllable_audio_urls": syllable_audio_urls,
             "syllable_sequence_url": syllable_sequence_url,
+            "natural_phonics_url": (
+                reverse(
+                    "word_phonics_audio",
+                    args=[token.id, "natural"],
+                )
+                if tts["ready"] and phonics.phonemes
+                else ""
+            ),
+            "phoneme_audio_urls": [
+                reverse("word_phoneme_audio", args=[token.id, index])
+                for index in range(len(phonics.phonemes))
+            ]
+            if tts["ready"]
+            else [],
         }
     )
 
@@ -1395,6 +1410,358 @@ def _azure_ipa_sequence_payload(
     )
 
 
+def _azure_ipa_syllable_payload(
+    request,
+    *,
+    word,
+    accent,
+    index,
+    sentence=None,
+    lookup=None,
+):
+    """Synthesize one full syllable through Azure IPA, avoiding short cuts."""
+    try:
+        provider = get_tts_provider(accent)
+    except TTSError:
+        return None
+    if provider.provider != "azure" or not hasattr(
+        provider, "synthesize_ipa_ssml"
+    ):
+        return None
+
+    data = phonics_for_word(word, accent)
+    phonetic = list(data.phonetic_syllables)
+    if index < 0 or index >= len(phonetic):
+        return None
+    syllable = phonetic[index]
+    written = list(data.syllables)
+    label = written[index] if index < len(written) else syllable.ipa
+    language = "en-GB" if provider.voice.startswith("en-GB") else "en-US"
+    ssml_text = (
+        '<speak version="1.0" '
+        'xmlns="http://www.w3.org/2001/10/synthesis" '
+        f'xml:lang="{language}">'
+        f"<voice name={quoteattr(provider.voice)}>"
+        f"<phoneme alphabet=\"ipa\" ph={quoteattr(syllable.ipa)}>"
+        f"{escape(label)}</phoneme>"
+        "</voice></speak>"
+    )
+    cache_key = tts_cache_key(
+        provider=provider.provider,
+        model=provider.model,
+        voice=provider.voice,
+        style="phonics_azure_ipa_syllable",
+        speed="word",
+        rate=provider.speech_rate("word"),
+        text=f"{word}|{index}|{syllable.phones}|{syllable.ipa}",
+        context=f"{accent}|azure-ipa-syl:v1",
+    )
+    existing = (
+        WordTtsRender.objects.filter(
+            owner=request.user,
+            cache_key=cache_key,
+        )
+        .select_related("audio")
+        .first()
+    )
+    if existing is not None:
+        return (
+            {
+                "ok": True,
+                "audio_url": reverse(
+                    "serve_audio_asset",
+                    args=[existing.audio_id],
+                ),
+                "cached": True,
+                "duration_ms": existing.audio.duration_ms,
+            },
+            None,
+        )
+    try:
+        consume_tts_quota(request.user, len(label))
+        result = provider.synthesize_ipa_ssml(
+            ssml_text,
+            speed="word",
+            style="phonics_azure_ipa_syllable",
+        )
+        render = create_word_tts_render(
+            owner=request.user,
+            sentence=sentence,
+            lookup=lookup,
+            word=word,
+            result=result,
+            cache_key=cache_key,
+        )
+    except TTSQuotaExceeded as exc:
+        logger.warning("Azure IPA syllable quota exhausted for %r: %s", word, exc)
+        return None
+    except TTSError as exc:
+        logger.warning("Azure IPA syllable failed for %r: %s", word, exc)
+        return None
+    except IntegrityError:
+        render = (
+            WordTtsRender.objects.filter(
+                owner=request.user,
+                cache_key=cache_key,
+            )
+            .select_related("audio")
+            .first()
+        )
+        if render is None:
+            return None
+    except Exception:
+        logger.exception("Azure IPA syllable failed unexpectedly for %r", word)
+        return None
+    return (
+        {
+            "ok": True,
+            "audio_url": reverse(
+                "serve_audio_asset",
+                args=[render.audio_id],
+            ),
+            "cached": False,
+            "duration_ms": render.audio.duration_ms,
+        },
+        None,
+    )
+
+
+def _azure_natural_phonics_payload(
+    request,
+    *,
+    word,
+    accent,
+    sentence=None,
+    lookup=None,
+):
+    """Synthesize phoneme-by-phoneme phonics practice, then the whole word."""
+    try:
+        provider = get_tts_provider(accent)
+    except TTSError:
+        return None
+    if provider.provider != "azure" or not hasattr(
+        provider, "synthesize_ipa_ssml"
+    ):
+        return None
+    data = phonics_for_word(word, accent)
+    phonemes = list(data.phonemes)
+    if not phonemes:
+        return None
+
+    parts: list[str] = []
+    for index, phoneme in enumerate(phonemes):
+        parts.append(
+            f"<phoneme alphabet=\"ipa\" ph={quoteattr(phoneme)}>"
+            f"{escape(phoneme)}</phoneme>"
+        )
+        if index + 1 < len(phonemes):
+            parts.append('<break time="120ms"/>')
+    parts.append('<break time="400ms"/>')
+    parts.append(escape(word.strip()))
+
+    language = "en-GB" if provider.voice.startswith("en-GB") else "en-US"
+    ssml_text = (
+        '<speak version="1.0" '
+        'xmlns="http://www.w3.org/2001/10/synthesis" '
+        f'xml:lang="{language}">'
+        f"<voice name={quoteattr(provider.voice)}>"
+        '<prosody rate="0%">'
+        + "".join(parts)
+        + "</prosody></voice></speak>"
+    )
+    cache_key = tts_cache_key(
+        provider=provider.provider,
+        model=provider.model,
+        voice=provider.voice,
+        style="phonics_azure_ipa_natural",
+        speed="word",
+        rate=provider.speech_rate("word"),
+        text=word + "|" + "|".join(phonemes),
+        context=f"{accent}|azure-ipa-natural:v1",
+    )
+    existing = (
+        WordTtsRender.objects.filter(
+            owner=request.user,
+            cache_key=cache_key,
+        )
+        .select_related("audio")
+        .first()
+    )
+    if existing is not None:
+        return (
+            {
+                "ok": True,
+                "audio_url": reverse(
+                    "serve_audio_asset",
+                    args=[existing.audio_id],
+                ),
+                "cached": True,
+                "duration_ms": existing.audio.duration_ms,
+            },
+            None,
+        )
+    try:
+        consume_tts_quota(request.user, len(word))
+        result = provider.synthesize_ipa_ssml(
+            ssml_text,
+            speed="word",
+            style="phonics_azure_ipa_natural",
+        )
+        render = create_word_tts_render(
+            owner=request.user,
+            sentence=sentence,
+            lookup=lookup,
+            word=word,
+            result=result,
+            cache_key=cache_key,
+        )
+    except TTSQuotaExceeded as exc:
+        logger.warning("Azure natural phonics quota exhausted for %r: %s", word, exc)
+        return None
+    except TTSError as exc:
+        logger.warning("Azure natural phonics failed for %r: %s", word, exc)
+        return None
+    except IntegrityError:
+        render = (
+            WordTtsRender.objects.filter(
+                owner=request.user,
+                cache_key=cache_key,
+            )
+            .select_related("audio")
+            .first()
+        )
+        if render is None:
+            return None
+    except Exception:
+        logger.exception("Azure natural phonics failed unexpectedly for %r", word)
+        return None
+    return (
+        {
+            "ok": True,
+            "audio_url": reverse(
+                "serve_audio_asset",
+                args=[render.audio_id],
+            ),
+            "cached": False,
+            "duration_ms": render.audio.duration_ms,
+        },
+        None,
+    )
+
+
+def _azure_single_phoneme_payload(
+    request,
+    *,
+    word,
+    accent,
+    index,
+    sentence=None,
+    lookup=None,
+):
+    """Synthesize one IPA phoneme for the phoneme cards."""
+    try:
+        provider = get_tts_provider(accent)
+    except TTSError:
+        return None
+    if provider.provider != "azure" or not hasattr(
+        provider, "synthesize_ipa_ssml"
+    ):
+        return None
+    data = phonics_for_word(word, accent)
+    phonemes = list(data.phonemes)
+    if index < 0 or index >= len(phonemes):
+        return None
+    phoneme = phonemes[index]
+    language = "en-GB" if provider.voice.startswith("en-GB") else "en-US"
+    ssml_text = (
+        '<speak version="1.0" '
+        'xmlns="http://www.w3.org/2001/10/synthesis" '
+        f'xml:lang="{language}">'
+        f"<voice name={quoteattr(provider.voice)}>"
+        f"<phoneme alphabet=\"ipa\" ph={quoteattr(phoneme)}>"
+        f"{escape(phoneme)}</phoneme>"
+        "</voice></speak>"
+    )
+    cache_key = tts_cache_key(
+        provider=provider.provider,
+        model=provider.model,
+        voice=provider.voice,
+        style="phonics_azure_ipa_phoneme",
+        speed="word",
+        rate=provider.speech_rate("word"),
+        text=f"{word}|{index}|{phoneme}",
+        context=f"{accent}|azure-ipa-phoneme:v1",
+    )
+    existing = (
+        WordTtsRender.objects.filter(
+            owner=request.user,
+            cache_key=cache_key,
+        )
+        .select_related("audio")
+        .first()
+    )
+    if existing is not None:
+        return (
+            {
+                "ok": True,
+                "audio_url": reverse(
+                    "serve_audio_asset",
+                    args=[existing.audio_id],
+                ),
+                "cached": True,
+                "duration_ms": existing.audio.duration_ms,
+            },
+            None,
+        )
+    try:
+        consume_tts_quota(request.user, len(phoneme))
+        result = provider.synthesize_ipa_ssml(
+            ssml_text,
+            speed="word",
+            style="phonics_azure_ipa_phoneme",
+        )
+        render = create_word_tts_render(
+            owner=request.user,
+            sentence=sentence,
+            lookup=lookup,
+            word=word,
+            result=result,
+            cache_key=cache_key,
+        )
+    except TTSQuotaExceeded as exc:
+        logger.warning("Azure phoneme quota exhausted for %r: %s", word, exc)
+        return None
+    except TTSError as exc:
+        logger.warning("Azure phoneme failed for %r: %s", word, exc)
+        return None
+    except IntegrityError:
+        render = (
+            WordTtsRender.objects.filter(
+                owner=request.user,
+                cache_key=cache_key,
+            )
+            .select_related("audio")
+            .first()
+        )
+        if render is None:
+            return None
+    except Exception:
+        logger.exception("Azure phoneme failed unexpectedly for %r", word)
+        return None
+    return (
+        {
+            "ok": True,
+            "audio_url": reverse(
+                "serve_audio_asset",
+                args=[render.audio_id],
+            ),
+            "cached": False,
+            "duration_ms": render.audio.duration_ms,
+        },
+        None,
+    )
+
+
 def _syllable_sequence_payload(
     request,
     *,
@@ -1518,6 +1885,17 @@ def word_syllable_audio(request, token_id, index):
                 {"ok": False, "error": "这个音节不存在。"},
                 status=400,
             )
+        azure_payload = _azure_ipa_syllable_payload(
+            request,
+            word=token.surface,
+            accent=data.accent,
+            index=index,
+            sentence=token.sentence,
+        )
+        if azure_payload is not None:
+            payload, status = azure_payload
+            return JsonResponse(payload, status=status)
+
         slice_payload = _syllable_slice_payload(
             request,
             word=token.surface,
@@ -1570,6 +1948,35 @@ def word_syllable_audio(request, token_id, index):
         error_message="音节发音生成失败，请稍后再试。",
     )
     return JsonResponse(payload, status=status)
+
+
+@login_required
+@require_POST
+@never_cache
+def word_phoneme_audio(request, token_id, index):
+    """Synthesize one phoneme card sound."""
+    token = _owned_token(request, token_id)
+    data = phonics_for_word(token.surface, request.user.accent)
+    phonemes = list(data.phonemes)
+    if index < 0 or index >= len(phonemes):
+        return JsonResponse(
+            {"ok": False, "error": "这个音素不存在。"},
+            status=400,
+        )
+    payload = _azure_single_phoneme_payload(
+        request,
+        word=token.surface,
+        accent=data.accent,
+        index=index,
+        sentence=token.sentence,
+    )
+    if payload is None:
+        return JsonResponse(
+            {"ok": False, "error": "这个音素暂时没有可用发音。"},
+            status=503,
+        )
+    body, status = payload
+    return JsonResponse(body, status=status)
 
 
 def _word_text_audio_payload(
@@ -2364,7 +2771,7 @@ def _phonics_audio_response(request, *, token=None, lookup=None, mode):
             {"ok": False, "error": "拼读对象无效。"},
             status=400,
         )
-    if mode not in {"syllable", "phoneme"}:
+    if mode not in {"syllable", "phoneme", "natural"}:
         return JsonResponse(
             {"ok": False, "error": "未知的拼读模式。"},
             status=400,
@@ -2372,7 +2779,7 @@ def _phonics_audio_response(request, *, token=None, lookup=None, mode):
 
     display_word = token.surface if token is not None else lookup.display_word
     data = phonics_for_word(display_word, request.user.accent)
-    if mode == "phoneme" and not data.phonemes:
+    if mode in {"phoneme", "natural"} and not data.phonemes:
         return JsonResponse(
             {"ok": False, "error": "这个单词还没有可用的音素数据。"},
             status=400,
@@ -2385,6 +2792,30 @@ def _phonics_audio_response(request, *, token=None, lookup=None, mode):
     target_kwargs = (
         {"sentence": token.sentence} if token is not None else {"lookup": lookup}
     )
+
+    if mode == "natural":
+        payload = _azure_natural_phonics_payload(
+            request,
+            word=display_word,
+            accent=data.accent,
+            sentence=token.sentence if token is not None else None,
+            lookup=lookup if lookup is not None else None,
+        )
+        if payload is not None:
+            body, status = payload
+            return JsonResponse(body, status=status)
+        payload, status = _word_text_audio_payload(
+            request,
+            text=syllable_audio_text(data),
+            word=display_word,
+            accent=data.accent,
+            cache_style="phonics_natural",
+            context=f"{data.accent}:natural:v1",
+            sentence=token.sentence if token is not None else None,
+            lookup=lookup if lookup is not None else None,
+            error_message="自然拼读音频保存失败，请稍后再试。",
+        )
+        return JsonResponse(payload, status=status)
 
     if mode == "syllable":
         phonetic = list(data.phonetic_syllables)

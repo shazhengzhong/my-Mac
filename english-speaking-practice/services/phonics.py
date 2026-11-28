@@ -118,13 +118,37 @@ def phonemes_for_ipa(ipa: str) -> tuple[str, ...]:
     return tuple(symbols)
 
 
+def phonics_syllables(display_word: str) -> tuple[str, ...]:
+    """Return learner-facing spelling syllables.
+
+    Moby hyphenation follows morphology and gives ``tab·by``.  For phonics
+    practice the doubled consonant belongs with the following syllable:
+    ``ta`` + ``bby``, so the first ``b`` can be shown as silent.  Only a
+    doubled boundary consonant is moved; ordinary ``wa·ter`` stays unchanged.
+    """
+    parts = list(syllables_for_word(display_word))
+    for index in range(len(parts) - 1):
+        left = parts[index]
+        right = parts[index + 1]
+        if (
+            len(left) >= 2
+            and right
+            and left[-1].isalpha()
+            and right[0].isalpha()
+            and left[-1].lower() == right[0].lower()
+        ):
+            parts[index] = left[:-1]
+            parts[index + 1] = left[-1] + right
+    return tuple(part for part in parts if part)
+
+
 def phonics_for_word(display_word: str, accent: str = "us") -> PhonicsData:
     normalized = normalize_word(display_word)
     ipa = ipa_for_word(normalized, accent) or ""
     return PhonicsData(
         display_word=(display_word or "").strip(),
         normalized_word=normalized,
-        syllables=syllables_for_word(display_word),
+        syllables=phonics_syllables(display_word),
         phonetic_syllables=phonetic_syllables_for_word(normalized, accent),
         ipa=ipa,
         phonemes=phonemes_for_ipa(ipa),

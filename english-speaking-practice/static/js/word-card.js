@@ -18,6 +18,10 @@
   const phoneticHead = sheet.querySelector("[data-word-sheet-phonetic-head]");
   const syllableList = sheet.querySelector("[data-word-sheet-syllable-list]");
   const syllableAll = sheet.querySelector("[data-word-sheet-syllable-all]");
+  const phonemeTiles = sheet.querySelector("[data-word-sheet-phoneme-tiles]");
+  const phonemeHead = sheet.querySelector(".word-sheet-phoneme-head");
+  const naturalButton = sheet.querySelector("[data-word-sheet-natural]");
+  const sequenceButton = sheet.querySelector("[data-word-sheet-syllable-sequence]");
   const statusElement = sheet.querySelector("[data-word-sheet-status]");
   const audio = sheet.querySelector("[data-word-sheet-audio]");
   const playButton = sheet.querySelector("[data-word-sheet-play]");
@@ -316,11 +320,46 @@
     assessWrap.hidden = false;
   }
 
+  function renderWord(data) {
+    const word = data.word || "";
+    const written = Array.isArray(data.syllables) ? data.syllables : [];
+    wordElement.replaceChildren();
+    if (!word) {
+      return;
+    }
+    if (!written.length || written.join("") !== word) {
+      wordElement.textContent = word;
+      return;
+    }
+    let cursor = 0;
+    written.forEach((part, index) => {
+      const span = document.createElement("span");
+      span.className = `word-part word-part-${index % 4}`;
+      span.textContent = word.slice(cursor, cursor + part.length);
+      cursor += part.length;
+      wordElement.appendChild(span);
+    });
+  }
+
   function renderSyllables(data) {
     if (!syllablesSection || !syllableList) {
       return;
     }
     syllableList.replaceChildren();
+    if (phonemeTiles) {
+      phonemeTiles.replaceChildren();
+      phonemeTiles.hidden = true;
+    }
+    if (phonemeHead) {
+      phonemeHead.hidden = true;
+    }
+    if (naturalButton) {
+      naturalButton.disabled = true;
+    }
+    if (sequenceButton) {
+      sequenceButton.disabled = true;
+    }
+
     const written = Array.isArray(data.syllables) ? data.syllables : [];
     const phonetic = Array.isArray(data.phonetic_syllables)
       ? data.phonetic_syllables
@@ -332,9 +371,29 @@
     syllablesSection.hidden = false;
 
     const showWritten = Boolean(phonetic.length) && written.length >= 2;
+    const syllableUrls = Array.isArray(data.syllable_audio_urls)
+      ? data.syllable_audio_urls
+      : [];
     if (writtenSyllables) {
-      writtenSyllables.textContent = written.join(" · ");
+      writtenSyllables.replaceChildren();
       writtenSyllables.hidden = !showWritten;
+      if (showWritten) {
+        written.forEach((part, index) => {
+          const canPlay =
+            written.length === labels.length && Boolean(syllableUrls[index]);
+          const chip = document.createElement(canPlay ? "button" : "span");
+          chip.className = "word-syllable-chip";
+          chip.textContent = part;
+          if (canPlay) {
+            chip.type = "button";
+            chip.setAttribute("aria-label", `播放音节 ${part}`);
+            chip.addEventListener("click", () => {
+              void playSyllable(index);
+            });
+          }
+          writtenSyllables.appendChild(chip);
+        });
+      }
     }
     if (writtenHead) {
       writtenHead.hidden = !showWritten;
@@ -358,12 +417,38 @@
       syllableList.appendChild(button);
     });
 
-    const urls = Array.isArray(data.syllable_audio_urls)
-      ? data.syllable_audio_urls
+    const phonemes = Array.isArray(data.phonemes) ? data.phonemes : [];
+    const phonemeUrls = Array.isArray(data.phoneme_audio_urls)
+      ? data.phoneme_audio_urls
       : [];
-    if (syllableAll) {
-      syllableAll.disabled = !urls.length || !data.syllable_sequence_url;
-      syllableAll.onclick = () => {
+    if (phonemeTiles && phonemes.length) {
+      phonemeTiles.hidden = false;
+      if (phonemeHead) {
+        phonemeHead.hidden = false;
+      }
+      phonemes.forEach((phoneme, index) => {
+        const tile = document.createElement("button");
+        tile.type = "button";
+        tile.className = "word-phoneme-tile";
+        tile.textContent = `/${phoneme}/`;
+        tile.disabled = !phonemeUrls[index];
+        tile.setAttribute("aria-label", `播放音素 ${phoneme}`);
+        tile.addEventListener("click", () => {
+          void playPhoneme(index);
+        });
+        phonemeTiles.appendChild(tile);
+      });
+    }
+
+    if (naturalButton) {
+      naturalButton.disabled = !data.natural_phonics_url || !data.tts_ready;
+      naturalButton.onclick = () => {
+        void playNaturalPhonics();
+      };
+    }
+    if (sequenceButton) {
+      sequenceButton.disabled = !data.syllable_sequence_url || !data.tts_ready;
+      sequenceButton.onclick = () => {
         void playSyllableSequence();
       };
     }
@@ -387,6 +472,54 @@
     } catch (error) {
       if (request === audioRequestId) {
         setStatus(error.message || "音节发音生成失败，请重试。", "error");
+      }
+    }
+  }
+
+  async function playPhoneme(index) {
+    if (
+      !activeCard ||
+      !Array.isArray(activeCard.phoneme_audio_urls) ||
+      !activeCard.phoneme_audio_urls[index]
+    ) {
+      setStatus("这个音素暂时没有可用发音。", "warning");
+      return;
+    }
+    const card = activeCard;
+    const request = ++audioRequestId;
+    setLoop(false);
+    setStatus("正在生成音素发音…", "loading");
+    try {
+      const payload = await postJson(card.phoneme_audio_urls[index]);
+      if (request !== audioRequestId || activeCard !== card) {
+        return;
+      }
+      await playUrl(payload.audio_url, { autoplay: true });
+    } catch (error) {
+      if (request === audioRequestId) {
+        setStatus(error.message || "音素发音生成失败，请重试。", "error");
+      }
+    }
+  }
+
+  async function playNaturalPhonics() {
+    if (!activeCard || !activeCard.natural_phonics_url) {
+      setStatus("这个单词暂时没有自然拼读音频。", "warning");
+      return;
+    }
+    const card = activeCard;
+    const request = ++audioRequestId;
+    setLoop(false);
+    setStatus("正在生成自然拼读…", "loading");
+    try {
+      const payload = await postJson(card.natural_phonics_url);
+      if (request !== audioRequestId || activeCard !== card) {
+        return;
+      }
+      await playUrl(payload.audio_url, { autoplay: true });
+    } catch (error) {
+      if (request === audioRequestId) {
+        setStatus(error.message || "自然拼读生成失败，请重试。", "error");
       }
     }
   }
@@ -418,7 +551,7 @@
       ...data,
       audioUrl: "",
     };
-    wordElement.textContent = data.word || "";
+    renderWord(data);
     ipaElement.textContent = data.ipa ? `/${data.ipa}/` : "音标未收录";
     renderSenses(data);
     configureAssess(data);
@@ -475,6 +608,19 @@
     ipaElement.textContent = "正在加载…";
     sensesElement.replaceChildren();
     syllablesSection.hidden = true;
+    if (phonemeTiles) {
+      phonemeTiles.replaceChildren();
+      phonemeTiles.hidden = true;
+    }
+    if (phonemeHead) {
+      phonemeHead.hidden = true;
+    }
+    if (naturalButton) {
+      naturalButton.disabled = true;
+    }
+    if (sequenceButton) {
+      sequenceButton.disabled = true;
+    }
     resetAssess();
     sheet.hidden = false;
     document.body.classList.add("word-sheet-open");

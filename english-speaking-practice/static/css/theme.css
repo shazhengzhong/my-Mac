@@ -2120,3 +2120,133 @@ body.word-sheet-open {
 .word-sheet-phonetic-head {
   margin-top: 0.2rem;
 }
+
+/* Word sheet phonics layout: colored syllables, phoneme cards, two play buttons. */
+.word-sheet-word {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.01em;
+}
+
+.word-part-0 {
+  color: #2563eb;
+}
+
+.word-part-1 {
+  color: #f26b5b;
+}
+
+.word-part-2 {
+  color: #0f9f8f;
+}
+
+.word-part-3 {
+  color: #d97706;
+}
+
+.word-sheet-written-syllables {
+  gap: 0.42rem;
+}
+
+.word-syllable-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: 9px;
+  background: #eaf2ff;
+  color: #2563eb;
+  font-size: 1.12rem;
+  font-weight: 750;
+}
+
+.word-syllable-chip:nth-child(3n + 2) {
+  background: #fff0ed;
+  color: #d94f3d;
+}
+
+.word-syllable-chip:nth-child(3n) {
+  background: #e8f8f4;
+  color: #087f72;
+}
+
+.word-sheet-phoneme-head {
+  margin: 0.8rem 0 0.45rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.word-sheet-phoneme-head[hidden],
+.word-sheet-phoneme-tiles[hidden] {
+  display: none;
+}
+
+.word-sheet-phoneme-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.word-phoneme-tile {
+  min-width: 2.65rem;
+  min-height: 2.45rem;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid #e5eaf2;
+  border-radius: 9px;
+  background: #f8fafc;
+  color: #344054;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.word-phoneme-tile:hover,
+.word-phoneme-tile:focus-visible {
+  border-color: #bfdbfe;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  outline: none;
+}
+
+.word-phoneme-tile:disabled {
+  opacity: 0.45;
+  cursor: wait;
+}
+
+.word-sheet-phonics-actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+}
+
+.word-sheet-phonics-button {
+  min-height: 2.55rem;
+  padding: 0.45rem 1.15rem;
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.word-sheet-phonics-button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.word-syllable-chip {
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.word-syllable-chip:hover,
+.word-syllable-chip:focus-visible {
+  background: #dbeafe;
+  outline: 2px solid #bfdbfe;
+  outline-offset: 1px;
+}

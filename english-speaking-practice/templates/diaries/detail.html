@@ -222,18 +222,20 @@
           </div>
           <div class="word-sheet-syllable-row">
             <div class="word-sheet-syllable-list" data-word-sheet-syllable-list></div>
+          </div>
+          <div class="word-sheet-phoneme-head">音素</div>
+          <div class="word-sheet-phoneme-tiles" data-word-sheet-phoneme-tiles></div>
+          <div class="word-sheet-phonics-actions">
             <button
-              class="word-sheet-syllable-all"
+              class="button secondary word-sheet-phonics-button"
               type="button"
-              data-word-sheet-syllable-all
-              aria-label="播放音节拼读和整词"
-              title="播放音节拼读和整词"
-            >
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"></path>
-                <path d="M15.5 8.7a4.8 4.8 0 0 1 0 6.6M18.2 6a8.3 8.3 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
-              </svg>
-            </button>
+              data-word-sheet-natural
+            >自然拼读</button>
+            <button
+              class="button word-sheet-phonics-button"
+              type="button"
+              data-word-sheet-syllable-sequence
+            >音节拼读</button>
           </div>
         </div>
 
@@ -268,6 +270,6 @@
   <script src="{% static 'js/read-aloud.js' %}?v=20261116b" defer></script>
   <script src="{% static 'js/diary-reader.js' %}?v=20261116b" defer></script>
   <script src="{% static 'js/recording-delete.js' %}?v=20261101b" defer></script>
-  <script src="{% static 'js/word-card.js' %}?v=20261119b" defer></script>
+  <script src="{% static 'js/word-card.js' %}?v=20261128a" defer></script>
   <script src="{% static 'js/full-english.js' %}?v=20261115d" defer></script>
 {% endblock %}

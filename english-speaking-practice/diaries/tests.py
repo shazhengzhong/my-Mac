@@ -167,6 +167,8 @@ class PronunciationServiceTests(TestCase):
     def test_phonics_breakdown_for_water(self):
         us = phonics_for_word("water", "us")
         self.assertEqual(us.syllables, ("wa", "ter"))
+        tabby = phonics_for_word("tabby", "us")
+        self.assertEqual(tabby.syllables, ("ta", "bby"))
         self.assertEqual(us.ipa, "ˈwɔtər")
         self.assertEqual(us.phonemes, ("w", "ɔ", "t", "ər"))
         self.assertEqual(syllable_audio_text(us), "wa. ter. water.")
@@ -2852,7 +2854,6 @@ class PhonicsPageTests(DiaryFixtureMixin, TestCase):
             response,
             reverse("word_phonics", args=[self.token.id]),
         )
-        self.assertNotContains(response, "自然拼读")
 
     def test_word_phonics_page_renders_breakdown_and_controls(self):
         response = self.client.get(
@@ -3494,6 +3495,17 @@ class WordCardTests(AudioTestBase):
         )
         self.assertTrue(payload["syllable_sequence_url"])
         self.assertEqual(WordLookup.objects.count(), 1)
+
+    def test_word_card_returns_phonics_cards_for_tabby(self):
+        _diary, sentence = self.make_sentence(text="tabby")
+        token = sentence.tokens.get(surface="tabby")
+        response = self.client.post(reverse("word_card", args=[token.id]))
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["syllables"], ["ta", "bby"])
+        self.assertEqual(payload["phonemes"], ["t", "æ", "b", "i"])
+        self.assertTrue(payload["natural_phonics_url"])
+        self.assertEqual(len(payload["phoneme_audio_urls"]), 4)
 
     def test_word_card_omits_stress_for_monosyllable(self):
         _diary, sentence = self.make_sentence(text="I named him.")
