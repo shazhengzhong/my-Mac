@@ -56,6 +56,7 @@
   let naturalRunId = 0;
   let naturalTimers = [];
   let phonemeTileElements = [];
+  let syllableChipElements = [];
   let loop = false;
   let primed = false;
   let dragStartY = 0;
@@ -376,6 +377,7 @@
     }
     syllableList.replaceChildren();
     phonemeTileElements = [];
+    syllableChipElements = [];
     if (phonemeTiles) {
       phonemeTiles.replaceChildren();
       phonemeTiles.hidden = true;
@@ -424,6 +426,7 @@
               void playSyllable(index);
             });
           }
+          syllableChipElements.push(chip);
           writtenSyllables.appendChild(chip);
         });
       }
@@ -542,6 +545,37 @@
     }
   }
 
+  function playAudioAndWait(url, durationMs) {
+    return new Promise((resolve) => {
+      let finished = false;
+      let timeoutId = null;
+      const done = () => {
+        if (finished) {
+          return;
+        }
+        finished = true;
+        if (timeoutId) {
+          window.clearTimeout(timeoutId);
+        }
+        audio.removeEventListener("ended", done);
+        audio.removeEventListener("error", done);
+        resolve();
+      };
+      audio.addEventListener("ended", done);
+      audio.addEventListener("error", done);
+      timeoutId = window.setTimeout(
+        done,
+        Math.max(600, Number(durationMs) || 1000) + 350,
+      );
+      audio.pause();
+      audio.loop = false;
+      audio.src = url;
+      audio.volume = 1;
+      audio.load();
+      audio.play().catch(done);
+    });
+  }
+
   async function playNaturalPhonics() {
     if (!activeCard || !activeCard.natural_phonics_url) {
       setStatus("这个单词暂时没有自然拼读音频。", "warning");
@@ -553,65 +587,76 @@
     setLoop(false);
     setStatus("正在自然拼读…", "loading");
     try {
-      const payload = await postJson(card.natural_phonics_url);
+      const phonemeUrls = Array.isArray(card.phoneme_audio_urls)
+        ? card.phoneme_audio_urls
+        : [];
+      const syllableUrls = Array.isArray(card.syllable_audio_urls)
+        ? card.syllable_audio_urls
+        : [];
+      const [phonemePayloads, syllablePayloads, wordPayload] = await Promise.all([
+        Promise.all(phonemeUrls.map((url) => postJson(url))),
+        Promise.all(syllableUrls.map((url) => postJson(url))),
+        card.word_tts_url ? postJson(card.word_tts_url) : Promise.resolve(null),
+      ]);
       if (run !== naturalRunId || activeCard !== card) {
         return;
       }
-      const timings = Array.isArray(payload.timings) ? payload.timings : [];
-      await playUrl(payload.audio_url, { autoplay: true });
-      if (run !== naturalRunId || activeCard !== card) {
-        return;
-      }
-      const units = timings.slice(0, phonemeTileElements.length);
-      units.forEach((timing, index) => {
-        const tile = phonemeTileElements[index];
-        if (!tile) {
+      for (let index = 0; index < phonemePayloads.length; index += 1) {
+        if (run !== naturalRunId || activeCard !== card) {
           return;
         }
-        const start = Math.max(0, Number(timing.start_ms) || 0);
-        const end = Math.max(start + 100, Number(timing.end_ms) || start + 100);
-        naturalTimers.push(
-          window.setTimeout(() => {
-            if (run === naturalRunId && activeCard === card) {
-              tile.classList.add("is-playing");
-            }
-          }, start),
+        const tile = phonemeTileElements[index];
+        if (tile) {
+          tile.classList.add("is-playing");
+        }
+        await playAudioAndWait(
+          phonemePayloads[index].audio_url,
+          phonemePayloads[index].duration_ms,
         );
-        naturalTimers.push(
-          window.setTimeout(() => {
-            tile.classList.remove("is-playing");
-          }, end),
-        );
-      });
-      const wordTiming = timings[timings.length - 1];
-      if (wordTiming) {
-        naturalTimers.push(
-          window.setTimeout(() => {
-            if (run === naturalRunId && activeCard === card) {
-              wordElement.classList.add("is-playing");
-            }
-          }, Number(wordTiming.start_ms) || 0),
-        );
-        naturalTimers.push(
-          window.setTimeout(() => {
-            wordElement.classList.remove("is-playing");
-          }, Number(wordTiming.end_ms) || 0),
-        );
+        if (tile) {
+          tile.classList.remove("is-playing");
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 70));
       }
-      naturalTimers.push(
-        window.setTimeout(() => {
-          if (run === naturalRunId) {
-            phonemeTileElements.forEach((tile) => {
-              tile.classList.remove("is-playing");
-            });
-            wordElement.classList.remove("is-playing");
-            setStatus("");
-          }
-        }, Math.max(800, Number(payload.duration_ms) || 1000) + 250),
-      );
+      for (let index = 0; index < syllablePayloads.length; index += 1) {
+        if (run !== naturalRunId || activeCard !== card) {
+          return;
+        }
+        const chip = syllableChipElements[index];
+        if (chip) {
+          chip.classList.add("is-playing");
+        }
+        await playAudioAndWait(
+          syllablePayloads[index].audio_url,
+          syllablePayloads[index].duration_ms,
+        );
+        if (chip) {
+          chip.classList.remove("is-playing");
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 100));
+      }
+      if (wordPayload && wordPayload.audio_url) {
+        wordElement.classList.add("is-playing");
+        await playAudioAndWait(
+          wordPayload.audio_url,
+          wordPayload.duration_ms,
+        );
+        wordElement.classList.remove("is-playing");
+      }
+      if (run === naturalRunId) {
+        setStatus("");
+      }
     } catch (error) {
       if (run === naturalRunId) {
-        setStatus(error.message || "自然拼读生成失败，请重试。", "error");
+        try {
+          const payload = await postJson(card.natural_phonics_url);
+          await playUrl(payload.audio_url, { autoplay: true });
+        } catch (fallbackError) {
+          setStatus(
+            fallbackError.message || "自然拼读生成失败，请重试。",
+            "error",
+          );
+        }
       }
     }
   }

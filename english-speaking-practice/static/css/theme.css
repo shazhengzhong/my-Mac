@@ -2285,3 +2285,9 @@ body.word-sheet-open {
 .word-sheet-word.is-playing {
   filter: saturate(1.25);
 }
+
+.word-syllable-chip.is-playing {
+  background: #dbeafe;
+  color: #1d4ed8;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16);
+}
