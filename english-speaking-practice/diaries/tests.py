@@ -1985,6 +1985,30 @@ class VolcengineTTSServiceTests(TestCase):
             get_tts_provider()
 
 
+class AzureTTSServiceTests(TestCase):
+    @override_settings(
+        TTS_PROVIDER="azure",
+        AZURE_SPEECH_KEY="test-key",
+        AZURE_SPEECH_REGION="eastasia",
+        AZURE_SPEECH_VOICE_US="en-US-AriaNeural",
+        AZURE_SPEECH_VOICE_UK="en-GB-SoniaNeural",
+    )
+    def test_get_provider_builds_azure_adapter_and_accent_voice(self):
+        provider = get_tts_provider("us")
+        self.assertEqual(provider.provider, "azure")
+        self.assertEqual(provider.voice, "en-US-AriaNeural")
+        self.assertEqual(get_tts_provider("uk").voice, "en-GB-SoniaNeural")
+
+    @override_settings(
+        TTS_PROVIDER="azure",
+        AZURE_SPEECH_KEY="",
+        AZURE_SPEECH_REGION="eastasia",
+    )
+    def test_get_provider_refuses_missing_azure_key(self):
+        with self.assertRaises(TTSError):
+            get_tts_provider()
+
+
 class CosyVoiceTTSServiceTests(TestCase):
     @staticmethod
     def _wav(duration_ms=500, rate=24_000):

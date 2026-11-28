@@ -39,6 +39,8 @@ class OfflineProvidersTestRunner(DiscoverRunner):
             TENCENT_OCR_TIMEOUT=30,
             OCR_DAILY_REQUEST_LIMIT=10,
             WORD_TTS_PROVIDER="disabled",
+            AZURE_SPEECH_KEY="",
+            AZURE_SPEECH_REGION="",
         )
         self._offline_override.enable()
         super().setup_test_environment(**kwargs)

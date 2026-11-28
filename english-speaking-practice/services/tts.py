@@ -931,6 +931,24 @@ def get_tts_provider(accent: str = "us") -> TTSProvider:
     provider = settings.TTS_PROVIDER
     if provider == "mock":
         return MockTTSProvider()
+    if provider == "azure":
+        voice = settings.AZURE_SPEECH_VOICE_US
+        if accent == "uk":
+            voice = settings.AZURE_SPEECH_VOICE_UK or voice
+        if not (
+            settings.AZURE_SPEECH_KEY
+            and settings.AZURE_SPEECH_REGION
+            and voice
+        ):
+            raise TTSError("Azure 语音服务尚未配置完整凭据或音色。")
+        from .azure_tts import AzureTTSProvider
+
+        return AzureTTSProvider(
+            key=settings.AZURE_SPEECH_KEY,
+            region=settings.AZURE_SPEECH_REGION,
+            voice=voice,
+            timeout=settings.AZURE_SPEECH_TIMEOUT,
+        )
     if provider == "cosyvoice":
         voice = settings.COSYVOICE_TTS_VOICE_US
         if accent == "uk":

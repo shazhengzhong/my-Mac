@@ -220,12 +220,25 @@ COSYVOICE_TTS_WS_URL = os.getenv(
 COSYVOICE_TTS_SAMPLE_RATE = env_int("COSYVOICE_TTS_SAMPLE_RATE", 24_000)
 COSYVOICE_TTS_TIMEOUT = env_int("COSYVOICE_TTS_TIMEOUT", 60)
 
+# Microsoft Azure AI Speech (global Azure). The key and region come from the
+# Speech/Foundry resource's "Keys and Endpoint" page.
+AZURE_SPEECH_KEY = os.getenv("AZURE_SPEECH_KEY", "").strip()
+AZURE_SPEECH_REGION = os.getenv("AZURE_SPEECH_REGION", "").strip()
+AZURE_SPEECH_ENDPOINT = os.getenv("AZURE_SPEECH_ENDPOINT", "").strip()
+AZURE_SPEECH_VOICE_US = os.getenv(
+    "AZURE_SPEECH_VOICE_US", "en-US-AriaNeural"
+).strip()
+AZURE_SPEECH_VOICE_UK = os.getenv(
+    "AZURE_SPEECH_VOICE_UK", "en-GB-SoniaNeural"
+).strip()
+AZURE_SPEECH_TIMEOUT = env_int("AZURE_SPEECH_TIMEOUT", 60)
+
 TRANSLATION_DAILY_REQUEST_LIMIT = env_int("TRANSLATION_DAILY_REQUEST_LIMIT", 20)
 WORD_LOOKUP_DAILY_REQUEST_LIMIT = env_int("WORD_LOOKUP_DAILY_REQUEST_LIMIT", 100)
 TTS_DAILY_CHAR_LIMIT = env_int("TTS_DAILY_CHAR_LIMIT", 5000)
 
-# Word-only pronunciation uses Microsoft Edge TTS first, then the regular
-# sentence TTS provider as a fallback. Sentence/full-diary audio is unchanged.
+# Word-only pronunciation can use Edge or the regular Azure Speech provider.
+# Sentence/full-diary audio follows TTS_PROVIDER.
 WORD_TTS_PROVIDER = os.getenv("WORD_TTS_PROVIDER", "edge").strip().lower()
 WORD_TTS_EDGE_VOICE_US = os.getenv(
     "WORD_TTS_EDGE_VOICE_US", "en-US-AriaNeural"

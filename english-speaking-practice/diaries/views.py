@@ -160,6 +160,26 @@ def _tts_status() -> dict:
             "ready": True,
             "message": "当前示范音频是模拟提示音，不是真人语音，也不会产生费用。",
         }
+    if provider == "azure":
+        ready = bool(
+            settings.AZURE_SPEECH_KEY
+            and settings.AZURE_SPEECH_REGION
+            and (
+                settings.AZURE_SPEECH_VOICE_US
+                or settings.AZURE_SPEECH_VOICE_UK
+            )
+        )
+        if not ready:
+            return {
+                "is_mock": False,
+                "ready": False,
+                "message": "Azure 语音服务尚未配置完整凭据或音色。",
+            }
+        return {
+            "is_mock": False,
+            "ready": True,
+            "message": "真实语音已启用（Microsoft Azure Speech）；每次会消耗 Azure 字符额度。",
+        }
     if provider == "cosyvoice":
         ready = bool(
             settings.DASHSCOPE_API_KEY
@@ -965,13 +985,79 @@ def _word_source_render(
     lookup=None,
     source_text=None,
 ):
-    """Return the Edge whole-word render used as the syllable source.
+    """Return the whole-word render used as the syllable source.
 
     This deliberately uses the same cache key as the normal word button, so
-    tapping a syllable before the word does not synthesize the same Edge word
-    twice.  Only Edge is used here: its whole-word reading is the pronunciation
-    the family already approved.
+    tapping a syllable before the word does not synthesize the same word twice.
+    With ``WORD_TTS_PROVIDER=azure`` the source is Azure Speech; the older Edge
+    path remains available for quick rollback.
     """
+    if settings.WORD_TTS_PROVIDER == "azure":
+        try:
+            provider = get_tts_provider(accent)
+        except TTSError:
+            return None
+        text = source_text or word
+        style = "natural"
+        speed = "word"
+        context = word_tts_context(text)
+        cache_key = tts_cache_key(
+            provider=provider.provider,
+            model=provider.model,
+            voice=provider.voice,
+            style=style,
+            speed=speed,
+            rate=provider.speech_rate(speed),
+            text=text,
+            context=context,
+        )
+        existing = (
+            WordTtsRender.objects.filter(
+                owner=request.user,
+                cache_key=cache_key,
+            )
+            .select_related("audio")
+            .first()
+        )
+        if existing is not None:
+            return existing
+        try:
+            consume_tts_quota(request.user, len(word))
+            result = provider.synthesize(
+                text,
+                speed=speed,
+                style=style,
+                context_text=context,
+            )
+            return create_word_tts_render(
+                owner=request.user,
+                sentence=sentence,
+                lookup=lookup,
+                word=word,
+                result=result,
+                cache_key=cache_key,
+            )
+        except TTSQuotaExceeded as exc:
+            logger.warning(
+                "Azure word source quota exhausted for %r: %s", word, exc
+            )
+            return None
+        except TTSError as exc:
+            logger.warning("Azure word source failed for %r: %s", word, exc)
+            return None
+        except IntegrityError:
+            return (
+                WordTtsRender.objects.filter(
+                    owner=request.user,
+                    cache_key=cache_key,
+                )
+                .select_related("audio")
+                .first()
+            )
+        except Exception:
+            logger.exception("Azure word source failed unexpectedly for %r", word)
+            return None
+
     if settings.WORD_TTS_PROVIDER != "edge":
         return None
     voice = (
@@ -1645,7 +1731,7 @@ def _word_tts_payload(
     sentence=None,
     lookup=None,
 ):
-    """Try Edge TTS for a word, then fall back to the regular TTS provider."""
+    """Try the configured word voice, then the regular TTS provider."""
     candidates, last_error = _word_tts_candidates(accent)
     if not candidates:
         return (
