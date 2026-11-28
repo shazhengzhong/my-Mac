@@ -44,6 +44,7 @@ from services.phonics import (
     generate_phoneme_audio,
     generate_single_phoneme_audio,
     phonics_for_word,
+    phonemes_for_ipa,
     syllable_audio_text,
     syllables_for_word,
 )
@@ -968,6 +969,83 @@ def word_card(request, token_id):
             args=[token.id, "syllable"],
         )
 
+    syllable_phonemes = [
+        list(phonemes_for_ipa(item.ipa))
+        for item in phonics.phonetic_syllables
+    ]
+    letter_cards = []
+    phoneme_cursor = 0
+    for index, written_syllable in enumerate(syllables):
+        letters = list(written_syllable)
+        phones = (
+            syllable_phonemes[index]
+            if index < len(syllable_phonemes)
+            else []
+        )
+        display_letters = list(letters)
+        leading_silent = False
+        if len(letters) > len(phones):
+            if (
+                len(letters) >= 2
+                and letters[0].lower() == letters[1].lower()
+            ):
+                # happy -> ha + ppy: the first doubled letter is silent.
+                display_letters = ["", *letters[1:]]
+                leading_silent = True
+            else:
+                silent_e = next(
+                    (
+                        position
+                        for position, letter in enumerate(letters)
+                        if letter.lower() == "e" and position > 0
+                    ),
+                    None,
+                )
+                if silent_e is not None:
+                    vowel_index = next(
+                        (
+                            position
+                            for position in range(silent_e - 1, -1, -1)
+                            if letters[position].lower() in "aeiouy"
+                        ),
+                        None,
+                    )
+                    if vowel_index is not None:
+                        # named -> n + a-e + m + d.
+                        display_letters = [
+                            *letters[:vowel_index],
+                            f"{letters[vowel_index]}-e",
+                            *letters[vowel_index + 1 : silent_e],
+                            *letters[silent_e + 1 :],
+                        ]
+        for letter_index, letter in enumerate(display_letters):
+            phone_index = (
+                letter_index - 1
+                if leading_silent
+                else letter_index
+            )
+            if 0 <= phone_index < len(phones):
+                phone = phones[phone_index]
+            else:
+                phone = ""
+            if (
+                letter_index == len(display_letters) - 1
+                and len(phones) > phone_index
+            ):
+                phone = "".join(phones[max(0, phone_index) :])
+            letter_cards.append(
+                {
+                    "letter": letter,
+                    "phoneme": phone,
+                    "phoneme_index": (
+                        phoneme_cursor + phone_index
+                        if phone and phone_index >= 0
+                        else None
+                    ),
+                }
+            )
+        phoneme_cursor += len(phones)
+
     return JsonResponse(
         {
             "ok": True,
@@ -978,6 +1056,8 @@ def word_card(request, token_id):
             "syllables": syllables,
             "phonetic_syllables": phonetic_syllables,
             "phonemes": list(phonics.phonemes),
+            "letter_cards": letter_cards,
+            "accent_label": accent_label(accent),
             "senses": senses,
             "warning": warning,
             "tts_ready": tts["ready"],

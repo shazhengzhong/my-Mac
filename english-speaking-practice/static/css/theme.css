@@ -2291,3 +2291,125 @@ body.word-sheet-open {
   color: #1d4ed8;
   box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16);
 }
+
+.word-letter-card {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 3.1rem;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #e5eaf2;
+  border-radius: 10px;
+  background: #f8fafc;
+  font: inherit;
+  cursor: pointer;
+}
+
+.word-letter-card-letter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.35rem;
+  padding: 0.2rem 0.55rem;
+  font-size: 1.25rem;
+  font-weight: 750;
+  background: #fbfdff;
+}
+
+.word-letter-card-phone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.1rem;
+  padding: 0.2rem 0.45rem;
+  border-top: 1px solid #edf1f7;
+  background: #eef2f8;
+  color: #475467;
+  font-size: 0.98rem;
+  font-weight: 650;
+}
+
+.word-letter-card.is-silent {
+  opacity: 0.68;
+  cursor: default;
+}
+
+.word-letter-card.is-playing {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16);
+}
+
+.word-letter-card.is-playing .word-letter-card-phone {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.word-sheet-ipa-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  margin-top: 0.45rem;
+}
+
+.word-sheet-ipa-line .word-sheet-ipa {
+  margin: 0;
+}
+
+.word-sheet-accent {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.7rem;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  background: #eef6ff;
+  color: #2563eb;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.word-sheet-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  padding: 0;
+  border: 1px solid #e5eaf2;
+  border-radius: 50%;
+  background: #f8fafc;
+  color: var(--accent-dark);
+  cursor: pointer;
+}
+
+.word-sheet-icon-button .icon {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.word-sheet-icon-button:hover,
+.word-sheet-icon-button:focus-visible {
+  border-color: #bfdbfe;
+  background: var(--accent-soft);
+  outline: none;
+}
+
+.word-sheet-icon-button:disabled {
+  opacity: 0.45;
+  cursor: wait;
+}
+
+.word-sheet-loop[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+}
+
+.word-sheet-phonics-actions {
+  position: sticky;
+  bottom: -0.15rem;
+  z-index: 2;
+  padding: 0.7rem 0 0.2rem;
+  background: linear-gradient(to top, #fff 75%, rgba(255, 255, 255, 0));
+}

@@ -185,58 +185,46 @@
       <div class="word-sheet-scroll" data-word-sheet-scroll>
         <div class="word-sheet-header">
           <h2 id="word-sheet-title" class="word-sheet-word" data-word-sheet-word></h2>
-          <p class="word-sheet-ipa" data-word-sheet-ipa></p>
-        </div>
-
-        <div class="word-sheet-actions">
-          <button class="word-sheet-action" type="button" data-word-sheet-play>
-            <svg class="icon word-sheet-action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"></path>
-              <path d="M15.5 8.7a4.8 4.8 0 0 1 0 6.6M18.2 6a8.3 8.3 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
-            </svg>
-            发音
-          </button>
-          <button
-            class="word-sheet-action word-sheet-loop"
-            type="button"
-            data-word-sheet-loop
-            aria-pressed="false"
-          >
-            <svg class="icon word-sheet-action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M4 12a8 8 0 0 1 13.5-5.8M20 12a8 8 0 0 1-13.5 5.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
-              <path d="M17 3v4h-4M7 21v-4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
-            </svg>
-            循环
-          </button>
+          <div class="word-sheet-written-syllables" data-word-sheet-written-syllables hidden></div>
+          <div class="word-sheet-ipa-line">
+            <p class="word-sheet-ipa" data-word-sheet-ipa></p>
+            <span class="word-sheet-accent" data-word-sheet-accent>美音</span>
+            <button
+              class="word-sheet-icon-button"
+              type="button"
+              data-word-sheet-play
+              aria-label="播放单词发音"
+              title="播放单词发音"
+            >
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"></path>
+                <path d="M15.5 8.7a4.8 4.8 0 0 1 0 6.6M18.2 6a8.3 8.3 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
+              </svg>
+            </button>
+            <button
+              class="word-sheet-icon-button word-sheet-loop"
+              type="button"
+              data-word-sheet-loop
+              aria-label="循环播放单词"
+              title="循环播放单词"
+              aria-pressed="false"
+            >
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M4 12a8 8 0 0 1 13.5-5.8M20 12a8 8 0 0 1-13.5 5.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+                <path d="M17 3v4h-4M7 21v-4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </button>
+          </div>
         </div>
 
         <div class="word-sheet-senses" data-word-sheet-senses></div>
 
         <div class="word-sheet-syllables" data-word-sheet-syllables hidden>
-          <div class="word-sheet-section-head" data-word-sheet-written-head>
-            <span>拼写音节</span>
-          </div>
-          <div class="word-sheet-written-syllables" data-word-sheet-written-syllables></div>
           <div class="word-sheet-section-head word-sheet-phonetic-head">
-            <span data-word-sheet-phonetic-head>音标音节</span>
+            <span data-word-sheet-phonetic-head>音素</span>
           </div>
-          <div class="word-sheet-syllable-row">
-            <div class="word-sheet-syllable-list" data-word-sheet-syllable-list></div>
-          </div>
-          <div class="word-sheet-phoneme-head">音素</div>
+          <div class="word-sheet-syllable-list" data-word-sheet-syllable-list hidden></div>
           <div class="word-sheet-phoneme-tiles" data-word-sheet-phoneme-tiles></div>
-          <div class="word-sheet-phonics-actions">
-            <button
-              class="button secondary word-sheet-phonics-button"
-              type="button"
-              data-word-sheet-natural
-            >自然拼读</button>
-            <button
-              class="button word-sheet-phonics-button"
-              type="button"
-              data-word-sheet-syllable-sequence
-            >音节拼读</button>
-          </div>
         </div>
 
         <div class="word-sheet-assess word-chip" data-word-sheet-assess hidden>
@@ -258,6 +246,19 @@
           <span class="assess-result" data-word-sheet-assess-result role="status" aria-live="polite"></span>
         </div>
 
+        <div class="word-sheet-phonics-actions">
+          <button
+            class="button secondary word-sheet-phonics-button"
+            type="button"
+            data-word-sheet-natural
+          >自然拼读</button>
+          <button
+            class="button word-sheet-phonics-button"
+            type="button"
+            data-word-sheet-syllable-sequence
+          >音节拼读</button>
+        </div>
+
         <p class="word-sheet-status" data-word-sheet-status role="status" aria-live="polite"></p>
         <audio data-word-sheet-audio preload="none" hidden></audio>
       </div>
@@ -270,6 +271,6 @@
   <script src="{% static 'js/read-aloud.js' %}?v=20261116b" defer></script>
   <script src="{% static 'js/diary-reader.js' %}?v=20261116b" defer></script>
   <script src="{% static 'js/recording-delete.js' %}?v=20261101b" defer></script>
-  <script src="{% static 'js/word-card.js' %}?v=20261128e" defer></script>
+  <script src="{% static 'js/word-card.js' %}?v=20261128h" defer></script>
   <script src="{% static 'js/full-english.js' %}?v=20261115d" defer></script>
 {% endblock %}

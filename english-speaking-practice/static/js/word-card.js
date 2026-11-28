@@ -11,6 +11,7 @@
   const closeButton = sheet.querySelector("[data-word-sheet-close]");
   const wordElement = sheet.querySelector("[data-word-sheet-word]");
   const ipaElement = sheet.querySelector("[data-word-sheet-ipa]");
+  const accentBadge = sheet.querySelector("[data-word-sheet-accent]");
   const sensesElement = sheet.querySelector("[data-word-sheet-senses]");
   const syllablesSection = sheet.querySelector("[data-word-sheet-syllables]");
   const writtenSyllables = sheet.querySelector("[data-word-sheet-written-syllables]");
@@ -402,7 +403,7 @@
     }
     syllablesSection.hidden = false;
 
-    const showWritten = Boolean(phonetic.length) && written.length >= 2;
+    const showWritten = written.length >= 1;
     const labels = phonetic.length
       ? phonetic.map((item) => item.ipa)
       : written;
@@ -454,21 +455,49 @@
     const phonemeUrls = Array.isArray(data.phoneme_audio_urls)
       ? data.phoneme_audio_urls
       : [];
-    if (phonemeTiles && phonemes.length) {
+    const letterCards = Array.isArray(data.letter_cards)
+      ? data.letter_cards
+      : [];
+    const cards = letterCards.length
+      ? letterCards
+      : phonemes.map((phoneme, index) => ({
+          letter: "",
+          phoneme,
+          phoneme_index: index,
+        }));
+    if (phonemeTiles && cards.length) {
       phonemeTiles.hidden = false;
       if (phonemeHead) {
-        phonemeHead.hidden = false;
+        phonemeHead.hidden = true;
       }
-      phonemes.forEach((phoneme, index) => {
+      cards.forEach((card, index) => {
         const tile = document.createElement("button");
         tile.type = "button";
-        tile.className = `word-phoneme-tile word-part-${index % 4}`;
-        tile.textContent = `/${phoneme}/`;
-        tile.disabled = !phonemeUrls[index];
-        tile.setAttribute("aria-label", `播放音素 ${phoneme}`);
-        tile.addEventListener("click", () => {
-          void playPhoneme(index);
-        });
+        const phonemeIndex = Number(card.phoneme_index);
+        const hasPhoneme = Number.isInteger(phonemeIndex) && phonemeIndex >= 0;
+        tile.className = `word-letter-card word-part-${index % 4}${
+          hasPhoneme ? "" : " is-silent"
+        }`;
+        tile.dataset.phonemeIndex = hasPhoneme ? String(phonemeIndex) : "";
+        tile.disabled = !hasPhoneme || !phonemeUrls[phonemeIndex];
+        const letter = document.createElement("span");
+        letter.className = "word-letter-card-letter";
+        letter.textContent = card.letter || " ";
+        const phone = document.createElement("span");
+        phone.className = "word-letter-card-phone";
+        phone.textContent = card.phoneme ? `/${card.phoneme}/` : "/ /";
+        tile.append(letter, phone);
+        if (hasPhoneme) {
+          tile.setAttribute(
+            "aria-label",
+            `播放 ${card.letter || ""} 的音素 ${card.phoneme}`,
+          );
+          tile.addEventListener("click", () => {
+            void playPhoneme(phonemeIndex);
+          });
+        } else {
+          tile.setAttribute("aria-label", "不发音的字母");
+        }
         phonemeTileElements.push(tile);
         phonemeTiles.appendChild(tile);
       });
@@ -605,17 +634,15 @@
         if (run !== naturalRunId || activeCard !== card) {
           return;
         }
-        const tile = phonemeTileElements[index];
-        if (tile) {
-          tile.classList.add("is-playing");
-        }
+        const activeTiles = phonemeTileElements.filter(
+          (tile) => tile.dataset.phonemeIndex === String(index),
+        );
+        activeTiles.forEach((tile) => tile.classList.add("is-playing"));
         await playAudioAndWait(
           phonemePayloads[index].audio_url,
           phonemePayloads[index].duration_ms,
         );
-        if (tile) {
-          tile.classList.remove("is-playing");
-        }
+        activeTiles.forEach((tile) => tile.classList.remove("is-playing"));
         await new Promise((resolve) => window.setTimeout(resolve, 70));
       }
       for (let index = 0; index < syllablePayloads.length; index += 1) {
@@ -692,6 +719,12 @@
     };
     renderWord(data);
     renderIPA(data);
+    if (accentBadge) {
+      accentBadge.textContent = (data.accent_label || "美式").replace(
+        "式",
+        "音",
+      );
+    }
     renderSenses(data);
     configureAssess(data);
     renderSyllables(data);
