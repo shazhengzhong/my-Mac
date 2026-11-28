@@ -58,6 +58,11 @@ def _trim_trailing_silence(
     return buffer.getvalue()
 
 
+def trim_phoneme_audio(data: bytes) -> bytes:
+    """Trim trailing noise from a single-phoneme Azure WAV."""
+    return _trim_trailing_silence(data, threshold_ratio=0.08)
+
+
 class AzureTTSProvider:
     """Synchronous wrapper around the official Azure Speech SDK.
 
