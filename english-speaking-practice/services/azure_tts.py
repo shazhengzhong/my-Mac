@@ -119,16 +119,14 @@ class AzureTTSProvider:
             "</speak>"
         )
 
-    def synthesize(
+    def _speak_ssml(
         self,
-        text: str,
+        ssml_text: str,
         *,
-        speed: str,
         style: str,
-        context_text: str = "",
         enable_subtitles: bool = False,
     ) -> TTSResult:
-        if not (text or "").strip():
+        if not (ssml_text or "").strip():
             raise TTSError("没有可朗读的文字。")
 
         timings: list[dict] = []
@@ -167,7 +165,7 @@ class AzureTTSProvider:
 
                 synthesizer.synthesis_word_boundary.connect(on_word_boundary)
 
-            result = synthesizer.speak_ssml_async(self._ssml(text)).get()
+            result = synthesizer.speak_ssml_async(ssml_text).get()
             if result.reason != speechsdk.ResultReason.SynthesizingAudioCompleted:
                 details = getattr(result, "cancellation_details", None)
                 reason = getattr(details, "reason", None)
@@ -202,3 +200,30 @@ class AzureTTSProvider:
             style=style,
             timings=ordered,
         )
+
+    def synthesize(
+        self,
+        text: str,
+        *,
+        speed: str,
+        style: str,
+        context_text: str = "",
+        enable_subtitles: bool = False,
+    ) -> TTSResult:
+        if not (text or "").strip():
+            raise TTSError("没有可朗读的文字。")
+        return self._speak_ssml(
+            self._ssml(text),
+            style=style,
+            enable_subtitles=enable_subtitles,
+        )
+
+    def synthesize_ipa_ssml(
+        self,
+        ssml_text: str,
+        *,
+        speed: str,
+        style: str,
+    ) -> TTSResult:
+        """Synthesize an already-built IPA SSML document (syllable demo)."""
+        return self._speak_ssml(ssml_text, style=style)

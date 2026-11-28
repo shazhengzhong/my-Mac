@@ -3,6 +3,7 @@
 import logging
 import re
 from urllib.parse import urlencode
+from xml.sax.saxutils import escape, quoteattr
 
 from django.conf import settings
 from django.contrib import messages
@@ -1266,6 +1267,134 @@ def _syllable_slice_payload(
     )
 
 
+def _azure_ipa_sequence_payload(
+    request,
+    *,
+    word,
+    accent,
+    sentence=None,
+    lookup=None,
+):
+    """Build one smooth Azure IPA utterance: syllables + full word."""
+    try:
+        provider = get_tts_provider(accent)
+    except TTSError:
+        return None
+    if provider.provider != "azure" or not hasattr(
+        provider, "synthesize_ipa_ssml"
+    ):
+        return None
+
+    data = phonics_for_word(word, accent)
+    phonetic = list(data.phonetic_syllables)
+    if not phonetic:
+        return None
+    written = list(data.syllables)
+
+    parts: list[str] = []
+    for index, syllable in enumerate(phonetic):
+        label = written[index] if index < len(written) else syllable.ipa
+        parts.append(
+            f"<phoneme alphabet=\"ipa\" ph={quoteattr(syllable.ipa)}>"
+            f"{escape(label)}</phoneme>"
+        )
+        if index + 1 < len(phonetic):
+            parts.append('<break time="180ms"/>')
+    parts.append('<break time="400ms"/>')
+    parts.append(escape(word.strip()))
+
+    language = "en-GB" if provider.voice.startswith("en-GB") else "en-US"
+    ssml_text = (
+        '<speak version="1.0" '
+        'xmlns="http://www.w3.org/2001/10/synthesis" '
+        f'xml:lang="{language}">'
+        f"<voice name={quoteattr(provider.voice)}>"
+        '<prosody rate="0%">'
+        + "".join(parts)
+        + "</prosody></voice></speak>"
+    )
+    cache_key = tts_cache_key(
+        provider=provider.provider,
+        model=provider.model,
+        voice=provider.voice,
+        style="phonics_azure_ipa_sequence",
+        speed="word",
+        rate=provider.speech_rate("word"),
+        text=word + "|" + "|".join(item.ipa for item in phonetic),
+        context=f"{accent}|azure-ipa-seq:v1",
+    )
+    existing = (
+        WordTtsRender.objects.filter(
+            owner=request.user,
+            cache_key=cache_key,
+        )
+        .select_related("audio")
+        .first()
+    )
+    if existing is not None:
+        return (
+            {
+                "ok": True,
+                "audio_url": reverse(
+                    "serve_audio_asset",
+                    args=[existing.audio_id],
+                ),
+                "cached": True,
+                "duration_ms": existing.audio.duration_ms,
+            },
+            None,
+        )
+
+    try:
+        consume_tts_quota(request.user, len(word))
+        result = provider.synthesize_ipa_ssml(
+            ssml_text,
+            speed="word",
+            style="phonics_azure_ipa_sequence",
+        )
+        render = create_word_tts_render(
+            owner=request.user,
+            sentence=sentence,
+            lookup=lookup,
+            word=word,
+            result=result,
+            cache_key=cache_key,
+        )
+    except TTSQuotaExceeded as exc:
+        logger.warning("Azure IPA sequence quota exhausted for %r: %s", word, exc)
+        return None
+    except TTSError as exc:
+        logger.warning("Azure IPA sequence failed for %r: %s", word, exc)
+        return None
+    except IntegrityError:
+        render = (
+            WordTtsRender.objects.filter(
+                owner=request.user,
+                cache_key=cache_key,
+            )
+            .select_related("audio")
+            .first()
+        )
+        if render is None:
+            return None
+    except Exception:
+        logger.exception("Azure IPA sequence failed unexpectedly for %r", word)
+        return None
+
+    return (
+        {
+            "ok": True,
+            "audio_url": reverse(
+                "serve_audio_asset",
+                args=[render.audio_id],
+            ),
+            "cached": False,
+            "duration_ms": render.audio.duration_ms,
+        },
+        None,
+    )
+
+
 def _syllable_sequence_payload(
     request,
     *,
@@ -1274,6 +1403,16 @@ def _syllable_sequence_payload(
     sentence=None,
     lookup=None,
 ):
+    azure_payload = _azure_ipa_sequence_payload(
+        request,
+        word=word,
+        accent=accent,
+        sentence=sentence,
+        lookup=lookup,
+    )
+    if azure_payload is not None:
+        return azure_payload
+
     built = _ensure_syllable_slices(
         request,
         word=word,
