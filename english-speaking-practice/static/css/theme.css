@@ -2274,3 +2274,14 @@ body.word-sheet-open {
 .word-sheet-ipa .word-part-3 {
   color: #b76b00;
 }
+
+.word-phoneme-tile.is-playing {
+  border-color: #2563eb;
+  background: #dbeafe;
+  color: #1d4ed8;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16);
+}
+
+.word-sheet-word.is-playing {
+  filter: saturate(1.25);
+}
