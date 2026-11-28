@@ -107,6 +107,15 @@ from .services import (
 
 logger = logging.getLogger(__name__)
 
+_IPA_VOWEL_SYMBOLS = set("aeiouæɑɒɔəɛɜɪʊʌɐɚɝɞɘɵɨʉɤɯ")
+
+
+def _letter_sound_ipa(phoneme: str) -> str:
+    """Give a consonant a light schwa so its tile is audible and natural."""
+    if any(char in _IPA_VOWEL_SYMBOLS for char in phoneme):
+        return phoneme
+    return f"{phoneme} ə"
+
 
 def _owned_diary(request, diary_id) -> DiaryEntry:
     return get_object_or_404(DiaryEntry, pk=diary_id, owner=request.user)
@@ -1759,8 +1768,9 @@ def _azure_natural_phonics_payload(
 
     parts: list[str] = []
     for index, phoneme in enumerate(phonemes):
+        spoken = _letter_sound_ipa(phoneme)
         parts.append(
-            f"<phoneme alphabet=\"ipa\" ph={quoteattr(phoneme)}>"
+            f"<phoneme alphabet=\"ipa\" ph={quoteattr(spoken)}>"
             f"{escape(phoneme)}</phoneme>"
         )
         if index + 1 < len(phonemes):
@@ -1786,7 +1796,7 @@ def _azure_natural_phonics_payload(
         speed="word",
         rate=provider.speech_rate("word"),
         text=word + "|" + "|".join(phonemes),
-        context=f"{accent}|azure-ipa-natural:v1",
+        context=f"{accent}|azure-ipa-natural:v2",
     )
     existing = (
         WordTtsRender.objects.filter(
@@ -1881,13 +1891,14 @@ def _azure_single_phoneme_payload(
     if index < 0 or index >= len(phonemes):
         return None
     phoneme = phonemes[index]
+    spoken = _letter_sound_ipa(phoneme)
     language = "en-GB" if provider.voice.startswith("en-GB") else "en-US"
     ssml_text = (
         '<speak version="1.0" '
         'xmlns="http://www.w3.org/2001/10/synthesis" '
         f'xml:lang="{language}">'
         f"<voice name={quoteattr(provider.voice)}>"
-        f"<phoneme alphabet=\"ipa\" ph={quoteattr(phoneme)}>"
+        f"<phoneme alphabet=\"ipa\" ph={quoteattr(spoken)}>"
         f"{escape(phoneme)}</phoneme>"
         "</voice></speak>"
     )
@@ -1898,8 +1909,8 @@ def _azure_single_phoneme_payload(
         style="phonics_azure_ipa_phoneme",
         speed="word",
         rate=provider.speech_rate("word"),
-        text=f"{word}|{index}|{phoneme}",
-        context=f"{accent}|azure-ipa-phoneme:v1",
+        text=f"{word}|{index}|{phoneme}|{spoken}",
+        context=f"{accent}|azure-ipa-phoneme:v2",
     )
     existing = (
         WordTtsRender.objects.filter(
@@ -2172,7 +2183,7 @@ def word_phoneme_audio(request, token_id, index):
             {"ok": False, "error": "这个音素不存在。"},
             status=400,
         )
-    payload = _human_single_phoneme_payload(
+    payload = _azure_single_phoneme_payload(
         request,
         word=token.surface,
         accent=data.accent,
@@ -2180,7 +2191,7 @@ def word_phoneme_audio(request, token_id, index):
         sentence=token.sentence,
     )
     if payload is None:
-        payload = _azure_single_phoneme_payload(
+        payload = _human_single_phoneme_payload(
             request,
             word=token.surface,
             accent=data.accent,
@@ -3011,7 +3022,7 @@ def _phonics_audio_response(request, *, token=None, lookup=None, mode):
     )
 
     if mode == "natural":
-        payload = _human_natural_phonics_payload(
+        payload = _azure_natural_phonics_payload(
             request,
             word=display_word,
             accent=data.accent,
@@ -3019,7 +3030,7 @@ def _phonics_audio_response(request, *, token=None, lookup=None, mode):
             lookup=lookup if lookup is not None else None,
         )
         if payload is None:
-            payload = _azure_natural_phonics_payload(
+            payload = _human_natural_phonics_payload(
                 request,
                 word=display_word,
                 accent=data.accent,
