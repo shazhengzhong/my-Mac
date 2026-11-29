@@ -98,72 +98,72 @@
     "source": "Azure AI Speech carrier-word slice"
    },
    "æ": {
-    "file": "words/us/pe6.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/us/ae.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ɛ": {
-    "file": "words/us/p25b.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/us/epsilon.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "e": {
-    "file": "words/us/p65.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/us/epsilon.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ɪ": {
-    "file": "words/us/p26a.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/us/small-i.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "i": {
-    "file": "words/us/p69.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/us/i.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "iː": {
-    "file": "words/us/p69_2d0.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/us/i-long.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ɑ": {
-    "file": "words/us/p251.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/us/alpha.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ɑː": {
-    "file": "words/us/p251_2d0.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/us/alpha.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ʌ": {
-    "file": "words/us/p28c.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/us/wedge.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ʊ": {
-    "file": "words/us/p28a.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/us/upsilon.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "u": {
-    "file": "words/us/p75.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/us/u.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "uː": {
-    "file": "words/us/p75_2d0.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/us/u-long.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ɔ": {
-    "file": "words/us/p254.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/us/open-o.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ɔː": {
-    "file": "words/us/p254_2d0.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/us/open-o-long.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ə": {
-    "file": "words/us/p259.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/us/schwa.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ɚ": {
-    "file": "words/us/p25a.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/us/schwa-r.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ɝ": {
-    "file": "words/us/p25d.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/us/er.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ɜr": {
     "file": "words/us/p25c_72.wav",
@@ -229,6 +229,18 @@
     "file": "words/us/p28a_259.wav",
     "source": "Azure AI Speech carrier-word slice"
    },
+   "ɒ": {
+    "file": "fixed/us/alpha.wav",
+    "source": "Azure AI Speech isolated IPA"
+   },
+   "ɝː": {
+    "file": "fixed/us/er.wav",
+    "source": "Azure AI Speech isolated IPA"
+   },
+   "ɜː": {
+    "file": "fixed/us/er.wav",
+    "source": "Azure AI Speech isolated IPA"
+   },
    "ɡ": {
     "file": "words/us/p67.wav",
     "source": "Azure AI Speech carrier-word slice"
@@ -243,18 +255,6 @@
    },
    "ɾ": {
     "file": "words/us/p64.wav",
-    "source": "Azure AI Speech carrier-word slice"
-   },
-   "ɒ": {
-    "file": "words/us/p251.wav",
-    "source": "Azure AI Speech carrier-word slice"
-   },
-   "ɝː": {
-    "file": "words/us/p25d.wav",
-    "source": "Azure AI Speech carrier-word slice"
-   },
-   "ɜː": {
-    "file": "words/us/p25d.wav",
     "source": "Azure AI Speech carrier-word slice"
    }
   },
@@ -356,72 +356,72 @@
     "source": "Azure AI Speech carrier-word slice"
    },
    "æ": {
-    "file": "words/uk/pe6.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/uk/ae.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "e": {
-    "file": "words/uk/p65.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/uk/e.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ɛ": {
-    "file": "words/uk/p25b.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/uk/e.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ɪ": {
-    "file": "words/uk/p26a.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/uk/small-i.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "i": {
-    "file": "words/uk/p69.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/uk/i.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "iː": {
-    "file": "words/uk/p69_2d0.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/uk/i-long.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ɑ": {
-    "file": "words/uk/p251.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/uk/alpha-long.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ɑː": {
-    "file": "words/uk/p251_2d0.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/uk/alpha-long.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ɒ": {
-    "file": "words/uk/p252.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/uk/turned-alpha.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ɔ": {
-    "file": "words/uk/p254.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/uk/open-o-long.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ɔː": {
-    "file": "words/uk/p254_2d0.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/uk/open-o-long.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ʊ": {
-    "file": "words/uk/p28a.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/uk/upsilon.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "u": {
-    "file": "words/uk/p75.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/uk/u.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "uː": {
-    "file": "words/uk/p75_2d0.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/uk/u-long.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ʌ": {
-    "file": "words/uk/p28c.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/uk/wedge.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ɜː": {
-    "file": "words/uk/p25c_2d0.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/uk/open-mid-central.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ə": {
-    "file": "words/uk/p259.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/uk/schwa.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "əʊ": {
     "file": "words/uk/p259_28a.wav",
@@ -472,12 +472,12 @@
     "source": "Azure AI Speech carrier-word slice"
    },
    "ɝ": {
-    "file": "words/uk/p25c_2d0.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/uk/open-mid-central.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "ɝː": {
-    "file": "words/uk/p25c_2d0.wav",
-    "source": "Azure AI Speech carrier-word slice"
+    "file": "fixed/uk/open-mid-central.wav",
+    "source": "Azure AI Speech isolated IPA"
    },
    "oʊ": {
     "file": "words/uk/p259_28a.wav",

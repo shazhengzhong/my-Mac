@@ -6,11 +6,11 @@ cards. Playback reads these files; it does not synthesize phonemes at runtime.
 - **One voice per accent.** Everything is cut from the Azure AI Speech voice used
   for words/sentences (`en-US-AriaNeural` / `en-GB-SoniaNeural`), so blending does
   not switch between human and AI speakers.
-- `words/us/`, `words/uk/`: stops, affricates, vowels, diphthongs and rhotics cut
+- `words/us/`, `words/uk/`: stops, affricates, diphthongs and rhotics cut
   from natural carrier words. A rhotic/diphthong is one contiguous span, not two
   vowels spliced together. Source words/timings are in `words/<accent>/sources.json`.
-- `fixed/us/`, `fixed/uk/`: isolated IPA phonemes used where a short isolated clip
-  is cleaner (f/v/s/z/h/m/n/l/r/w/j, θ/ð/ʃ/ʒ/ŋ).
+- `fixed/us/`, `fixed/uk/`: neutral monophthongs plus f/v/s/z/h/m/n/l/r/w/j and
+  θ/ð/ʃ/ʒ/ŋ.
 - **AI-generated voice disclosure:** these are Azure-synthesized voices, not human
   recordings. Regenerate with `scripts/build_fixed_phonemes.py` and
   `scripts/build_word_phonemes.py`.

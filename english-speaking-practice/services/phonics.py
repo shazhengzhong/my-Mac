@@ -330,10 +330,6 @@ def _is_vowel_phoneme(phoneme: str) -> bool:
     return bool(phoneme) and phoneme[0] in _VOWEL_PHONEME_INITIALS
 
 
-def _is_vowel_letter(letter: str) -> bool:
-    return letter.lower() in "aeiou"
-
-
 def _y_is_vowel(word: str, index: int) -> bool:
     if index == 0:
         return False
@@ -712,6 +708,54 @@ _HUMAN_BY_ACCENT = {
     "us": _accent_table("us"),
     "uk": _accent_table("uk"),
 }
+# Monophthongs use the neutral isolated IPA clips; diphthongs/rhotics keep the
+# natural carrier-word slices (where a single isolated tag can collapse them).
+_MONOPHTHONG_FIXED = {
+    "us": {
+        "æ": "ae.wav",
+        "e": "epsilon.wav",
+        "ɛ": "epsilon.wav",
+        "ɪ": "small-i.wav",
+        "i": "i.wav",
+        "iː": "i-long.wav",
+        "ɑ": "alpha.wav",
+        "ɑː": "alpha.wav",
+        "ɒ": "alpha.wav",
+        "ʌ": "wedge.wav",
+        "ʊ": "upsilon.wav",
+        "u": "u.wav",
+        "uː": "u-long.wav",
+        "ɔ": "open-o.wav",
+        "ɔː": "open-o-long.wav",
+        "ə": "schwa.wav",
+        "ɚ": "schwa-r.wav",
+        "ɝ": "er.wav",
+        "ɝː": "er.wav",
+        "ɜː": "er.wav",
+    },
+    "uk": {
+        "æ": "ae.wav",
+        "e": "e.wav",
+        "ɛ": "e.wav",
+        "ɪ": "small-i.wav",
+        "i": "i.wav",
+        "iː": "i-long.wav",
+        "ɑ": "alpha-long.wav",
+        "ɑː": "alpha-long.wav",
+        "ɒ": "turned-alpha.wav",
+        "ʌ": "wedge.wav",
+        "ʊ": "upsilon.wav",
+        "u": "u.wav",
+        "uː": "u-long.wav",
+        "ɔ": "open-o-long.wav",
+        "ɔː": "open-o-long.wav",
+        "ə": "schwa.wav",
+        "ɜː": "open-mid-central.wav",
+    },
+}
+for _accent, _table in _HUMAN_BY_ACCENT.items():
+    for _symbol, _filename in _MONOPHTHONG_FIXED[_accent].items():
+        _table[_symbol] = f"fixed/{_accent}/{_filename}"
 for _table in _HUMAN_BY_ACCENT.values():
     if "g" in _table:
         _table["ɡ"] = _table["g"]

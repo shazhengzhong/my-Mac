@@ -4,7 +4,7 @@ The primary letter-card library is a fixed set of mono 22,050 Hz WAVs cut from
 **one Azure AI Speech voice per accent** (`en-US-AriaNeural` / `en-GB-SoniaNeural`),
 the same voice used for whole-word and sentence audio:
 
-- `words/us/`, `words/uk/`: stops, affricates, vowels, diphthongs and rhotics cut
+- `words/us/`, `words/uk/`: stops, affricates, diphthongs and rhotics cut
   from a natural carrier word. The cut is a single contiguous phone span (for
   example `/ɜr/` from "fur", `/eɪ/` from "say", `/ər/` from "water"), not a
   splice of separate vowels. Source word/timings are in `words/<accent>/sources.json`.
@@ -76,18 +76,18 @@ normalization were kept. See `ols/LICENSE`.
 
 | Directory | Contents | Voice | Source |
 | --- | --- | --- | --- |
-| `words/us/` | stops, affricates, vowels, diphthongs, rhotics | en-US-AriaNeural | Carrier words listed in `words/us/sources.json` |
-| `words/uk/` | stops, affricates, vowels, diphthongs, rhotics | en-GB-SoniaNeural | Carrier words listed in `words/uk/sources.json` |
+| `words/us/` | stops, affricates, diphthongs, rhotics | en-US-AriaNeural | Carrier words listed in `words/us/sources.json` |
+| `words/uk/` | stops, affricates, diphthongs, rhotics | en-GB-SoniaNeural | Carrier words listed in `words/uk/sources.json` |
 
 ## Azure fixed phonemes (AI-generated, primary)
 
 | Directory | Contents | Voice | Usage |
 | --- | --- | --- | --- |
-| `fixed/us/` | f, v, s, z, h, m, n, l, r, w, j, θ, ð, ʃ, ʒ, ŋ | en-US-AriaNeural | Stored WAV, no runtime TTS |
-| `fixed/uk/` | f, v, s, z, h, m, n, l, r, w, j, θ, ð, ʃ, ʒ, ŋ | en-GB-SoniaNeural | Stored WAV, no runtime TTS |
+| `fixed/us/` | monophthongs, f, v, s, z, h, m, n, l, r, w, j, θ, ð, ʃ, ʒ, ŋ | en-US-AriaNeural | Stored WAV, no runtime TTS |
+| `fixed/uk/` | monophthongs, f, v, s, z, h, m, n, l, r, w, j, θ, ð, ʃ, ʒ, ŋ | en-GB-SoniaNeural | Stored WAV, no runtime TTS |
 
-Older fixed vowel files remain in these directories for reference; the primary vowel,
-diphthong and rhotic mapping now uses `words/<accent>/`.
+Diphthongs and rhotics use `words/<accent>/`; monophthongs use the neutral isolated
+files here.
 
 These files are synthesized with Azure AI Speech and are disclosed as AI-generated voice.
 They are not recordings of a human speaker. Generated on the paid Azure Speech tier; see the
