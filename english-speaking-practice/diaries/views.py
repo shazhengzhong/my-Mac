@@ -54,6 +54,7 @@ from services.pronunciation import (
     PhoneticSyllable,
     accent_label,
     display_ipa,
+    ipa_for_word,
     normalize_word,
     phonetic_syllables_for_word,
     syllable_hint,
@@ -3561,7 +3562,7 @@ def word_lookup(request):
     if lookup is not None:
         lookup.display_ipa = display_ipa(
             lookup.ipa_uk if accent == "uk" else lookup.ipa
-        )
+        ) or (ipa_for_word(lookup.word, accent) or "")
     lookup_url = reverse("word_lookup")
     accent_next = (
         f"{lookup_url}?{urlencode({'q': query})}" if query else lookup_url
