@@ -92,6 +92,7 @@ from services.tts import (
     word_tts_ssml,
 )
 
+from .audio_prewarm import prewarm_version_audio
 from .models import (
     AudioAsset,
     DiaryEntry,
@@ -1309,6 +1310,23 @@ class TTSFlowTests(AudioTestBase):
         self.client.post(reverse("diary_delete", args=[diary.id]))
         self.assertFalse(path.exists())
         self.assertFalse(TtsRender.objects.exists())
+
+
+class AudioPrewarmTests(AudioTestBase):
+    def test_prewarm_generates_sentence_audio(self):
+        _diary, sentence = self.make_sentence(text="I read water.")
+        missing = prewarm_version_audio(
+            self.owner.id,
+            sentence.version_id,
+            "us",
+        )
+        self.assertEqual(missing, 0)
+        self.assertTrue(
+            TtsRender.objects.filter(
+                owner=self.owner,
+                sentence=sentence,
+            ).exists()
+        )
 
 
 class WordTTSFlowTests(AudioTestBase):

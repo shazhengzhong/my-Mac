@@ -175,10 +175,12 @@
     audio.loop = loop;
     audio.preservesPitch = true;
     audio.webkitPreservesPitch = true;
-    audio.playbackRate = rate;
     audio.src = url;
     audio.volume = 1;
     audio.load();
+    audio.preservesPitch = true;
+    audio.webkitPreservesPitch = true;
+    audio.playbackRate = rate;
     if (message) {
       setStatus(message);
     }
@@ -659,10 +661,13 @@
       audio.pause();
       audio.loop = false;
       audio.preservesPitch = true;
-      audio.playbackRate = rate;
+      audio.webkitPreservesPitch = true;
       audio.src = url;
       audio.volume = 1;
       audio.load();
+      audio.preservesPitch = true;
+      audio.webkitPreservesPitch = true;
+      audio.playbackRate = rate;
       audio.play().catch(done);
     });
   }

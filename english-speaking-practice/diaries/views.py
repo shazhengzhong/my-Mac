@@ -81,6 +81,7 @@ from services.tts import (
     word_tts_ssml,
 )
 
+from .audio_prewarm import start_audio_prewarm
 from .forms import DiaryForm, EnglishVersionForm, IpaCorrectionForm
 from .models import (
     AudioAsset,
@@ -432,6 +433,12 @@ def diary_detail(request, diary_id):
         if current is not None
         else []
     )
+    if current is not None:
+        start_audio_prewarm(
+            request.user.id,
+            current.id,
+            request.user.accent,
+        )
     previous_count = (
         diary.english_versions.exclude(pk=current.pk).count()
         if current is not None
@@ -590,6 +597,11 @@ def diary_translate(request, diary_id):
         messages.error(request, "；".join(exc.messages))
     else:
         messages.success(request, f"已生成第 {version.version_no} 版英文。")
+        start_audio_prewarm(
+            request.user.id,
+            version.id,
+            request.user.accent,
+        )
     return redirect("diary_detail", diary_id=diary.id)
 
 
@@ -728,6 +740,11 @@ def diary_edit_english(request, diary_id):
             form.add_error(None, exc)
         else:
             messages.success(request, f"已保存第 {version.version_no} 版英文。")
+            start_audio_prewarm(
+                request.user.id,
+                version.id,
+                request.user.accent,
+            )
             return redirect("diary_detail", diary_id=diary.id)
 
     return render(

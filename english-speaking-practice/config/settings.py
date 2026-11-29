@@ -3,6 +3,7 @@
 from datetime import timedelta
 import os
 from pathlib import Path
+import sys
 
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
@@ -46,6 +47,10 @@ if not SECRET_KEY:
     )
 
 DEBUG = env_bool("DJANGO_DEBUG", False)
+TESTING = "test" in sys.argv
+# Warm word/sentence audio after a version is created. Disabled in unit tests
+# so background threads never touch the test database.
+AUDIO_PREWARM_ENABLED = env_bool("AUDIO_PREWARM_ENABLED", not TESTING)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost,testserver")
 
 
