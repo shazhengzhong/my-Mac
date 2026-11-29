@@ -1172,6 +1172,17 @@ def word_card(request, token_id):
             if index < len(syllable_phonemes)
             else []
         )
+        # A syllabic -le ending is /əl/: the l carries /l/ and the final e is
+        # silent.  Keep the schwa available in the phoneme list but do not
+        # attach it to the e card.
+        syllabic_le = (
+            len(letters) >= 2
+            and letters[-1].lower() == "e"
+            and letters[-2].lower() == "l"
+            and len(phones) >= 2
+            and phones[-1] not in _UK_VOWELS
+            and phones[-2] in {"ə", "ɪ"}
+        )
         display_letters = list(letters)
         leading_silent = False
         if len(letters) > len(phones):
@@ -1214,12 +1225,18 @@ def word_card(request, token_id):
                 if leading_silent
                 else letter_index
             )
+            if syllabic_le:
+                if letter_index == len(display_letters) - 2:
+                    phone_index = len(phones) - 1
+                elif letter_index == len(display_letters) - 1:
+                    phone_index = -1
             if 0 <= phone_index < len(phones):
                 phone = phones[phone_index]
             else:
                 phone = ""
             if (
                 letter_index == len(display_letters) - 1
+                and phone_index >= 0
                 and len(phones) > phone_index
             ):
                 phone = "".join(phones[max(0, phone_index) :])

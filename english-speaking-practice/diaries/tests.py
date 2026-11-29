@@ -3584,6 +3584,19 @@ class WordCardTests(AudioTestBase):
             "vegetable",
         )
 
+    def test_word_card_maps_syllabic_le_to_l_and_silent_e(self):
+        self.owner.accent = User.Accent.UK
+        self.owner.save(update_fields=["accent"])
+        _diary, sentence = self.make_sentence(text="little")
+        token = sentence.tokens.get(surface="little")
+        response = self.client.post(reverse("word_card", args=[token.id]))
+        self.assertEqual(response.status_code, 200)
+        cards = response.json()["letter_cards"]
+        self.assertEqual((cards[-2]["letter"], cards[-2]["phoneme"]), ("l", "l"))
+        self.assertIsNotNone(cards[-2]["phoneme_index"])
+        self.assertEqual((cards[-1]["letter"], cards[-1]["phoneme"]), ("e", ""))
+        self.assertIsNone(cards[-1]["phoneme_index"])
+
     def test_word_card_returns_phonics_cards_for_tabby(self):
         _diary, sentence = self.make_sentence(text="tabby")
         token = sentence.tokens.get(surface="tabby")
