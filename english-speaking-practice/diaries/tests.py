@@ -161,6 +161,11 @@ class PronunciationServiceTests(TestCase):
         self.assertEqual(ipa_for_word("named", "uk"), "neɪmd")
         self.assertEqual(ipa_for_word("family", "uk"), "ˈfæməli")
         self.assertEqual(ipa_for_word("tabby", "uk"), "ˈtæbi")
+        self.assertEqual(ipa_for_word("every", "us"), "ˈɛvri")
+        self.assertEqual(
+            [item.ipa for item in phonetic_syllables_for_word("every", "us")],
+            ["ˈɛv", "ri"],
+        )
         self.assertIsNone(ipa_for_word("shazhengzhong", "uk"))
         self.assertEqual(accent_label("uk"), "英式")
         self.assertEqual(accent_label("us"), "美式")
@@ -3700,6 +3705,29 @@ class WordCardTests(AudioTestBase):
                 word,
             )
 
+    def test_word_card_uses_two_syllable_every(self):
+        _diary, sentence = self.make_sentence(text="every")
+        token = sentence.tokens.get(surface="every")
+        response = self.client.post(reverse("word_card", args=[token.id]))
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["ipa"], "ˈɛvri")
+        self.assertEqual(payload["phonemes"], ["ɛ", "v", "r", "i"])
+        self.assertEqual(
+            [item["ipa"] for item in payload["phonetic_syllables"]],
+            ["ˈɛv", "ri"],
+        )
+        self.assertEqual(
+            [(card["letter"], card["phoneme"]) for card in payload["letter_cards"]],
+            [
+                ("e", "ɛ"),
+                ("v", "v"),
+                ("e", ""),
+                ("r", "r"),
+                ("y", "i"),
+            ],
+        )
+
     def test_word_card_groups_british_r_controlled_vowels(self):
         self.owner.accent = User.Accent.UK
         self.owner.save(update_fields=["accent"])
@@ -3730,7 +3758,8 @@ class WordCardTests(AudioTestBase):
             "/phonemes/fixed/us/",
             payload["phoneme_audio_urls"][0],
         )
-        self.assertEqual(payload["phoneme_rates"][0], 0.55)
+        self.assertGreater(payload["phoneme_rates"][0], 0.2)
+        self.assertLess(payload["phoneme_rates"][0], 0.55)
 
     def test_phoneme_library_audio_is_private_and_cacheable(self):
         url = reverse(

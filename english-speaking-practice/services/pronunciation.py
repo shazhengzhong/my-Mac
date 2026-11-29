@@ -24,6 +24,16 @@ _MOBY_PATH = (
 
 _WORD_RE = re.compile(r"[A-Za-z]+(?:['’][A-Za-z]+)*")
 MAX_IPA_LENGTH = 120
+# CMUdict transcribes "every" as EH V ER IY (three syllables).  Learner
+# dictionaries overwhelmingly show the two-syllable /ˈɛvri/; keep that
+# explicit so the card, phonemes and word audio agree.
+_US_IPA_OVERRIDES = {"every": "ˈɛvri"}
+_US_SYLLABLE_OVERRIDES = {
+    "every": (
+        ("ˈɛv", "EH1 V"),
+        ("ri", "R IY"),
+    ),
+}
 # A few common words are absent from Britfone.  Only add pronunciations here
 # when the British form is unambiguous; otherwise leave the word to fallback.
 _UK_MANUAL_IPA = {
@@ -256,6 +266,16 @@ def phonetic_syllables_for_word(
     normalized = normalize_word(word)
     if not normalized:
         return ()
+    override = _US_SYLLABLE_OVERRIDES.get(normalized)
+    if override:
+        return tuple(
+            PhoneticSyllable(
+                ipa=ipa,
+                phones=phones,
+                stressed=any(mark in ipa for mark in "ˈˌ"),
+            )
+            for ipa, phones in override
+        )
     try:
         parsed = syllabify(normalized)
     except (ValueError, KeyError, IndexError):
@@ -439,6 +459,9 @@ def ipa_for_word(normalized_word: str, accent: str = "us") -> str | None:
         return display_ipa(selected) or None
     if accent != "us":
         return None
+    override = _US_IPA_OVERRIDES.get(normalized_word)
+    if override:
+        return display_ipa(override)
     try:
         parsed = syllabify(normalized_word)
     except (ValueError, KeyError, IndexError):

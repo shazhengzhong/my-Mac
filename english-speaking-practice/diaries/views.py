@@ -49,6 +49,7 @@ from services.phonics import (
     phoneme_asset_path,
     phoneme_audio_filename,
     phoneme_playback_rate,
+    phoneme_wav_duration,
     phonics_for_word,
     phonemes_for_ipa,
     syllable_audio_text,
@@ -1154,6 +1155,10 @@ def word_card(request, token_id):
         )
 
     syllable_phonemes = syllable_phoneme_groups
+    phoneme_files = [
+        phoneme_audio_filename(phoneme, phonics.accent)
+        for phoneme in phonics.phonemes
+    ]
     letter_cards = list(
         letter_cards_for_word(token.surface, phonics.phonemes)
     )
@@ -1200,14 +1205,17 @@ def word_card(request, token_id):
                     if filename
                     else ""
                 )
-                for filename in (
-                    phoneme_audio_filename(phoneme, phonics.accent)
-                    for phoneme in phonics.phonemes
-                )
+                for filename in phoneme_files
             ],
             "phoneme_rates": [
-                phoneme_playback_rate(phoneme)
-                for phoneme in phonics.phonemes
+                phoneme_playback_rate(
+                    phoneme,
+                    phoneme_wav_duration(filename) if filename else None,
+                )
+                for phoneme, filename in zip(
+                    phonics.phonemes,
+                    phoneme_files,
+                )
             ],
         }
     )

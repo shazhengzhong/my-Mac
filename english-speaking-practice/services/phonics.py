@@ -238,6 +238,13 @@ _DOUBLE_CONSONANTS = (
     "zz",
 )
 _SPECIAL_LETTER_GROUPS = {
+    "every": (
+        ("e", "vowel"),
+        ("v", "consonant"),
+        ("e", "silent"),
+        ("r", "consonant"),
+        ("y", "vowel"),
+    ),
     "does": (("d", "consonant"), ("o", "vowel"), ("es", "consonant")),
     "doesn't": (
         ("d", "consonant"),
@@ -726,10 +733,17 @@ def _human_file(phoneme: str, accent: str) -> str | None:
     return table.get(phoneme)
 
 
-# Stops/affricates stay at natural speed; continuous sounds and vowels are
-# played a little slower in the browser with pitch preservation.
+# Stops/affricates stay at natural speed.  Other sounds are slowed in the
+# browser with pitch preservation until they reach a teaching-friendly length.
 _FAST_PHONEMES = {"p", "b", "t", "d", "k", "g", "ɡ", "tʃ", "dʒ", "ɾ"}
-_PHONEME_SLOW_RATE = 0.55
+_VOWEL_PHONEMES = {
+    "i", "iː", "ɪ", "e", "ɛ", "æ", "ʌ", "ɑ", "ɑː", "ɒ",
+    "ɔ", "ɔː", "ʊ", "u", "uː", "ɜː",
+}
+_DIPHTHONG_RHOTIC = {
+    "eɪ", "aɪ", "aʊ", "oʊ", "əʊ", "ɔɪ", "ɪə", "eə", "ɛə", "ʊə",
+    "ɑr", "ɔr", "ɜr", "ər", "ɪr", "ɛr", "ʊr", "ɚ", "ɝ", "ɝː",
+}
 
 
 def phoneme_audio_filename(phoneme: str, accent: str) -> str | None:
@@ -737,8 +751,35 @@ def phoneme_audio_filename(phoneme: str, accent: str) -> str | None:
     return _human_file(phoneme, accent)
 
 
-def phoneme_playback_rate(phoneme: str) -> float:
-    return 1.0 if phoneme in _FAST_PHONEMES else _PHONEME_SLOW_RATE
+def phoneme_wav_duration(filename: str) -> float:
+    """Return a phoneme WAV's duration in milliseconds without decoding it."""
+    path = phoneme_asset_path(filename)
+    if path is None:
+        return 0.0
+    try:
+        with wave.open(str(path), "rb") as audio:
+            return audio.getnframes() / audio.getframerate() * 1000
+    except (wave.Error, OSError):
+        return 0.0
+
+
+def phoneme_playback_rate(
+    phoneme: str,
+    duration_ms: float | None = None,
+) -> float:
+    if phoneme in _FAST_PHONEMES:
+        return 1.0
+    if phoneme == "ə":
+        target_ms = 600.0
+    elif phoneme in _DIPHTHONG_RHOTIC:
+        target_ms = 750.0
+    elif phoneme in _VOWEL_PHONEMES:
+        target_ms = 650.0
+    else:
+        target_ms = 700.0
+    if duration_ms and duration_ms > 0:
+        return round(min(1.0, duration_ms / target_ms), 3)
+    return 0.55
 
 
 def phoneme_asset_path(filename: str) -> Path | None:
