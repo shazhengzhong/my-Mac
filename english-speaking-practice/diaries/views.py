@@ -1049,6 +1049,7 @@ def word_card(request, token_id):
             "phonetic_syllables": phonetic_syllables,
             "phonemes": list(phonics.phonemes),
             "letter_cards": letter_cards,
+            "syllable_phonemes": syllable_phonemes,
             "accent_label": accent_label(accent),
             "senses": senses,
             "warning": warning,

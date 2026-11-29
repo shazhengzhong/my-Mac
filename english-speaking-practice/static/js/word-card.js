@@ -630,8 +630,19 @@
       if (run !== naturalRunId || activeCard !== card) {
         return;
       }
-      for (let index = 0; index < phonemePayloads.length; index += 1) {
-        if (run !== naturalRunId || activeCard !== card) {
+      const playWordOnce = async () => {
+        if (!wordPayload || !wordPayload.audio_url) {
+          return;
+        }
+        wordElement.classList.add("is-playing");
+        await playAudioAndWait(
+          wordPayload.audio_url,
+          wordPayload.duration_ms,
+        );
+        wordElement.classList.remove("is-playing");
+      };
+      const playPhonemeOnce = async (index) => {
+        if (!phonemePayloads[index]) {
           return;
         }
         const activeTiles = phonemeTileElements.filter(
@@ -643,10 +654,10 @@
           phonemePayloads[index].duration_ms,
         );
         activeTiles.forEach((tile) => tile.classList.remove("is-playing"));
-        await new Promise((resolve) => window.setTimeout(resolve, 70));
-      }
-      for (let index = 0; index < syllablePayloads.length; index += 1) {
-        if (run !== naturalRunId || activeCard !== card) {
+        await new Promise((resolve) => window.setTimeout(resolve, 60));
+      };
+      const playSyllableOnce = async (index) => {
+        if (!syllablePayloads[index]) {
           return;
         }
         const chip = syllableChipElements[index];
@@ -660,16 +671,54 @@
         if (chip) {
           chip.classList.remove("is-playing");
         }
-        await new Promise((resolve) => window.setTimeout(resolve, 100));
+        await new Promise((resolve) => window.setTimeout(resolve, 90));
+      };
+
+      // 1) Whole word first.
+      await playWordOnce();
+      if (run !== naturalRunId || activeCard !== card) {
+        return;
       }
-      if (wordPayload && wordPayload.audio_url) {
-        wordElement.classList.add("is-playing");
-        await playAudioAndWait(
-          wordPayload.audio_url,
-          wordPayload.duration_ms,
-        );
-        wordElement.classList.remove("is-playing");
+
+      // 2) For each syllable: pure phonemes, then the blended syllable.
+      const groups = Array.isArray(card.syllable_phonemes)
+        ? card.syllable_phonemes
+        : [];
+      let cursor = 0;
+      if (groups.length) {
+        for (let groupIndex = 0; groupIndex < groups.length; groupIndex += 1) {
+          const group = groups[groupIndex];
+          const groupStart = cursor;
+          for (let offset = 0; offset < group.length; offset += 1) {
+            if (run !== naturalRunId || activeCard !== card) {
+              return;
+            }
+            await playPhonemeOnce(groupStart + offset);
+          }
+          cursor += group.length;
+          if (run !== naturalRunId || activeCard !== card) {
+            return;
+          }
+          await playSyllableOnce(groupIndex);
+          await new Promise((resolve) => window.setTimeout(resolve, 80));
+        }
+      } else {
+        for (let index = 0; index < phonemePayloads.length; index += 1) {
+          if (run !== naturalRunId || activeCard !== card) {
+            return;
+          }
+          await playPhonemeOnce(index);
+        }
+        if (syllablePayloads[0]) {
+          await playSyllableOnce(0);
+        }
       }
+
+      if (run !== naturalRunId || activeCard !== card) {
+        return;
+      }
+      // 3) Whole word last.
+      await playWordOnce();
       if (run === naturalRunId) {
         setStatus("");
       }
