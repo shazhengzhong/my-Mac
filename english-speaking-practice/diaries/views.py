@@ -1257,8 +1257,11 @@ def word_card(request, token_id):
         {
             "ok": True,
             "word": token.surface,
-            "ipa": display_ipa(
-                token.ipa_uk if accent == "uk" else token.ipa
+            "ipa": (
+                display_ipa(
+                    token.ipa_uk if accent == "uk" else token.ipa
+                )
+                or phonics.ipa
             ),
             "syllables": syllables,
             "phonetic_syllables": phonetic_syllables,

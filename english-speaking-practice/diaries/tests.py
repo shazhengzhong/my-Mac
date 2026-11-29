@@ -3613,6 +3613,13 @@ class WordCardTests(AudioTestBase):
         )
         self.assertEqual(payload["syllables"], ["ta", "bby"])
 
+        # Older tokens may not have stored UK IPA; the card should use the
+        # freshly computed British pronunciation instead of showing nothing.
+        token.ipa_uk = ""
+        token.save(update_fields=["ipa_uk"])
+        response = self.client.post(reverse("word_card", args=[token.id]))
+        self.assertEqual(response.json()["ipa"], "ˈtæbi")
+
     def test_word_card_returns_phonics_cards_for_tabby(self):
         _diary, sentence = self.make_sentence(text="tabby")
         token = sentence.tokens.get(surface="tabby")
