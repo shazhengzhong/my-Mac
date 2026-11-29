@@ -1013,7 +1013,7 @@ def _align_written_syllables(
     """Merge spelling syllables until they line up with spoken syllables.
 
     Some words have fewer spoken syllables than written ones (vegetable ->
-    veg·ta·ble).  Letter cards follow the spoken groups; merging the shortest
+    vege·ta·ble).  Letter cards follow the spoken groups; merging the shortest
     adjacent pair keeps the original letters in order.
     """
     parts = list(written)
@@ -1069,10 +1069,10 @@ def _syllable_phoneme_groups(phonics, accent):
 def _phonics_for_card(word: str, accent: str):
     """Use British phoneme syllables when they align with the spelling.
 
-    Britfone does not cover every word and some British reductions have fewer
-    spoken syllables than the written split (vegetable -> veg·ta·ble).  In
-    those cases the US CMU card data is a complete, tested fallback; the word
-    audio and dictionary IPA still follow the user's accent.
+    Britfone does not cover every word, and a few words have more British
+    vowel nuclei than written syllables.  Those use the US CMU card data as a
+    complete, tested fallback; the word audio and dictionary IPA still follow
+    the user's accent.
     """
     data = phonics_for_word(word, accent)
     if accent != "uk":

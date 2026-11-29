@@ -2,7 +2,7 @@
 
 This directory contains human-recorded IPA phoneme audio used by the phonics page.
 
-- Source: Yun-lab7/ipa-sound-lab audio directory
+- Source: Yun-lab7/ipa-sound-lab audio directory, plus Lingua Libre recordings for plosives and diphthongs
 - Audio origins: Wikimedia Commons, spoken by people
 - Audio licenses: CC BY-SA 3.0/4.0, CC BY 4.0 and CC0; see `CREDITS.md`; the code license is separate (`CODE_LICENSE.txt`)
 - Processing: mono 22,050 Hz WAV, silence trimmed, faded and normalized
