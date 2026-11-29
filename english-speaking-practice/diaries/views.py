@@ -1972,9 +1972,10 @@ def _azure_natural_phonics_payload(
         for group_index, group in enumerate(groups):
             for phoneme in group:
                 parts.append(
+                    '<prosody rate="-35%">'
                     f"<phoneme alphabet=\"ipa\" ph={quoteattr(phoneme)}>"
                     f"{escape(phoneme)}</phoneme>"
-                    '<break time="30ms"/>'
+                    '</prosody><break time="80ms"/>'
                 )
             if len(groups) > 1:
                 syllable = (
@@ -1996,9 +1997,10 @@ def _azure_natural_phonics_payload(
     else:
         for phoneme in phonemes:
             parts.append(
+                '<prosody rate="-35%">'
                 f"<phoneme alphabet=\"ipa\" ph={quoteattr(phoneme)}>"
                 f"{escape(phoneme)}</phoneme>"
-                '<break time="30ms"/>'
+                '</prosody><break time="80ms"/>'
             )
         parts.append('<break time="250ms"/>')
     parts.append(word_part)
@@ -2029,7 +2031,7 @@ def _azure_natural_phonics_payload(
                 item.ipa for item in data.phonetic_syllables
             )
         ),
-        context=f"{accent}|azure-ipa-natural:v5",
+        context=f"{accent}|azure-ipa-natural:v6",
     )
     existing = (
         WordTtsRender.objects.filter(

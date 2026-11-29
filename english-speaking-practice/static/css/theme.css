@@ -2255,8 +2255,19 @@ body.word-sheet-open {
   font: inherit;
 }
 
-.word-ipa-part + .word-ipa-part {
-  margin-left: 0.02em;
+.word-syllable-dot {
+  align-self: center;
+  color: #94a3b8;
+  font-size: 0.55em;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.word-ipa-dot {
+  color: #94a3b8;
+  font-size: 0.82em;
+  font-weight: 500;
+  margin: 0 0.02em;
 }
 
 .word-sheet-ipa .word-part-0 {

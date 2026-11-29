@@ -344,6 +344,13 @@
       span.textContent = word.slice(cursor, cursor + part.length);
       cursor += part.length;
       wordElement.appendChild(span);
+      if (index < written.length - 1) {
+        const dot = document.createElement("span");
+        dot.className = "word-syllable-dot";
+        dot.textContent = "·";
+        dot.setAttribute("aria-hidden", "true");
+        wordElement.appendChild(dot);
+      }
     });
   }
 
@@ -367,6 +374,13 @@
       span.className = `word-ipa-part word-part-${index % 4}`;
       span.textContent = part;
       ipaElement.appendChild(span);
+      if (index < parts.length - 1) {
+        const dot = document.createElement("span");
+        dot.className = "word-ipa-dot";
+        dot.textContent = "·";
+        dot.setAttribute("aria-hidden", "true");
+        ipaElement.appendChild(dot);
+      }
     });
     const slashEnd = document.createElement("span");
     slashEnd.textContent = "/";
