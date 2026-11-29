@@ -73,8 +73,71 @@ _MULTI_PHONEMES = (
 _STRESS_MARKS = set("ˈˌ")
 _PHONEME_DIR = Path(__file__).resolve().parent / "data" / "phonemes"
 _HUMAN_GAP_MS = 80
-_HUMAN_MAX_SECONDS = 0.55
 _HUMAN_CROSSFADE_MS = 35
+_HUMAN_DEFAULT_CLIP_MS = 300
+# Isolated phonemes need tight clipping.  Stops keep only the release so a
+# letter card says /p/, not "puh"; affricates keep their short fricative
+# release; vowels and diphthongs keep enough length to stay identifiable.
+_HUMAN_CLIP_MS = {
+    "p": 30,
+    "t": 30,
+    "k": 30,
+    "b": 34,
+    "d": 34,
+    "g": 34,
+    "ɡ": 34,
+    "tʃ": 130,
+    "dʒ": 130,
+    "f": 220,
+    "v": 200,
+    "θ": 200,
+    "ð": 200,
+    "s": 180,
+    "z": 180,
+    "ʃ": 200,
+    "ʒ": 200,
+    "h": 180,
+    "m": 300,
+    "n": 300,
+    "ŋ": 300,
+    "l": 300,
+    "ɫ": 300,
+    "r": 260,
+    "ɹ": 260,
+    "ɾ": 55,
+    "w": 260,
+    "j": 260,
+    "i": 320,
+    "iː": 320,
+    "ɪ": 280,
+    "e": 300,
+    "ɛ": 300,
+    "æ": 320,
+    "ʌ": 300,
+    "ɑ": 320,
+    "ɑː": 320,
+    "ɒ": 300,
+    "ɔ": 300,
+    "ɔː": 320,
+    "ʊ": 280,
+    "u": 300,
+    "uː": 320,
+    "ɜː": 320,
+    "ɝ": 320,
+    "ɝː": 320,
+    "ə": 260,
+    "ɚ": 260,
+    "eɪ": 600,
+    "aɪ": 600,
+    "aʊ": 600,
+    "oʊ": 600,
+    "əʊ": 600,
+    "ɔɪ": 500,
+    "ɪə": 500,
+    "eə": 500,
+    "ɛə": 500,
+    "ʊə": 500,
+}
 HUMAN_VOICE = "human-commons-ipa"
 
 
@@ -180,18 +243,18 @@ def syllable_audio_text(data: PhonicsData) -> str:
     return ". ".join(part for part in parts if part) + "."
 
 
-# Base recordings from the human IPA library. Rhotic/diphthong tokens are
-# composed from these at runtime.
+# Base recordings from the human IPA library.  Diphthongs are single complete
+# recordings; only centering/rhotic tokens are composed at runtime.
 _HUMAN_BASE = {
-    "p": "voiceless-bilabial-plosive.wav",
-    "b": "voiced-bilabial-plosive.wav",
-    "t": "voiceless-alveolar-plosive.wav",
-    "d": "voiced-alveolar-plosive.wav",
+    "p": "plosive-p.wav",
+    "b": "plosive-b.wav",
+    "t": "plosive-t.wav",
+    "d": "plosive-d.wav",
     "tʃ": "voiceless-palato-alveolar-affricate.wav",
     "dʒ": "voiced-palato-alveolar-affricate.wav",
-    "k": "voiceless-velar-plosive.wav",
-    "g": "voiced-velar-plosive.wav",
-    "ɡ": "voiced-velar-plosive.wav",
+    "k": "plosive-k.wav",
+    "g": "plosive-g.wav",
+    "ɡ": "plosive-g.wav",
     "f": "voiceless-labiodental-fricative.wav",
     "v": "voiced-labiodental-fricative.wav",
     "θ": "voiceless-dental-fricative.wav",
@@ -231,14 +294,15 @@ _HUMAN_BASE = {
     "ɝː": "open-mid-central-unrounded-vowel.wav",
     "ə": "mid-central-vowel.wav",
     "ɚ": "mid-central-vowel.wav",
+    # Single complete diphthong recordings, not two vowels joined together.
+    "eɪ": "diphthong-eɪ.wav",
+    "aɪ": "diphthong-aɪ.wav",
+    "aʊ": "diphthong-aʊ.wav",
+    "oʊ": "diphthong-oʊ.wav",
+    "əʊ": "diphthong-əʊ.wav",
+    "ɔɪ": "diphthong-ɔɪ.wav",
 }
 _HUMAN_COMPOSITE = {
-    "eɪ": ("e", "ɪ"),
-    "aɪ": ("æ", "ɪ"),
-    "aʊ": ("æ", "ʊ"),
-    "oʊ": ("ə", "ʊ"),
-    "əʊ": ("ə", "ʊ"),
-    "ɔɪ": ("ɔː", "ɪ"),
     "ɪə": ("ɪ", "ə"),
     "eə": ("e", "ə"),
     "ɛə": ("e", "ə"),
@@ -276,19 +340,41 @@ def _load_human_samples(filename: str) -> tuple[array, int]:
             rate = audio.getframerate()
     except (wave.Error, EOFError) as exc:
         raise PhonicsError("真人音素录音读取失败。") from exc
-    return samples, rate
+    return _trim_human_silence(samples, rate), rate
 
 
-def _cap_samples(samples: array, rate: int) -> array:
-    limit = max(1, int(rate * _HUMAN_MAX_SECONDS))
+def _trim_human_silence(samples: array, rate: int) -> array:
+    """Remove dead air while keeping a short, natural onset and release."""
+    if not samples:
+        return samples
+    peak = max(abs(sample) for sample in samples) or 1
+    window = max(1, int(rate * 0.005))
+    threshold = peak * 0.02
+    active: list[int] = []
+    for index in range(0, len(samples) - window + 1, window):
+        chunk = samples[index : index + window]
+        rms = (sum(sample * sample for sample in chunk) / len(chunk)) ** 0.5
+        if rms > threshold:
+            active.append(index)
+    if not active:
+        return samples
+    start = max(0, active[0] - int(rate * 0.010))
+    end = min(len(samples), active[-1] + window + int(rate * 0.015))
+    return array("h", samples[start:end])
+
+
+def _cap_samples(
+    samples: array,
+    rate: int,
+    max_ms: int | None = None,
+) -> array:
+    limit = max(1, int(rate * (max_ms or _HUMAN_DEFAULT_CLIP_MS) / 1000))
     samples = array("h", samples[:limit])
-    fade = max(1, int(rate * 0.01))
+    fade = max(1, int(rate * 0.008))
     if len(samples) > fade:
         for index in range(fade):
-            factor = (len(samples) - 1 - (len(samples) - fade + index)) / fade
-            samples[len(samples) - fade + index] = int(
-                samples[len(samples) - fade + index] * factor
-            )
+            factor = (fade - index) / fade
+            samples[-1 - index] = int(samples[-1 - index] * factor)
     return samples
 
 
@@ -318,13 +404,30 @@ def _human_phoneme_audio(phoneme: str) -> tuple[bytes, int]:
         second, second_rate = _load_human_samples(_HUMAN_BASE[parts[1]])
         if rate != second_rate:
             raise PhonicsError("真人音素录音采样率不一致。")
-        samples = _crossfade(_cap_samples(first, rate), _cap_samples(second, rate), rate)
+        samples = _crossfade(
+            _cap_samples(
+                first,
+                rate,
+                _HUMAN_CLIP_MS.get(parts[0]),
+            ),
+            _cap_samples(
+                second,
+                rate,
+                _HUMAN_CLIP_MS.get(parts[1]),
+            ),
+            rate,
+        )
+        samples = _cap_samples(samples, rate, 500)
     else:
         filename = _HUMAN_BASE.get(phoneme)
         if not filename:
             raise PhonicsError("这个单词含有暂不支持的音素，无法生成真人示范音。")
         samples, rate = _load_human_samples(filename)
-        samples = _cap_samples(samples, rate)
+        samples = _cap_samples(
+            samples,
+            rate,
+            _HUMAN_CLIP_MS.get(phoneme),
+        )
     return samples.tobytes(), rate
 
 

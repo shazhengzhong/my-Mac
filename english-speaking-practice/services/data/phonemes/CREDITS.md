@@ -1,11 +1,15 @@
 # Human IPA phoneme recordings
 
 Source: [Yun-lab7/ipa-sound-lab](https://github.com/Yun-lab7/ipa-sound-lab) audio directory.
-The recordings are human pronunciations from Wikimedia Commons. The page code is MIT;
-the audio files keep their own licenses (mostly CC BY-SA 3.0, one public domain).
+The recordings are human pronunciations from Wikimedia Commons and Lingua Libre. The page
+code is MIT; the audio files keep their own licenses (CC BY-SA 3.0/4.0, CC BY 4.0, CC0).
 
-Local modifications: OGG converted to mono 22,050 Hz WAV, silence trimmed, capped at 0.70 s,
-faded, and peak-normalized. Diphthongs are composed at runtime from two of these vowel recordings.
+Local modifications: OGG converted to mono 22,050 Hz WAV, silence trimmed, faded, and
+peak-normalized. Plosive letter cards use release-only clips cut from CC0 Lingua Libre word
+recordings (``plosive-*.wav``); the older Commons plosive files are kept for reference but are
+not used for p/b/t/d/k/g. Diphthongs use one complete recording per sound (``diphthong-*.wav``),
+not two vowels spliced together. The British /əʊ/ card uses a British single recording cut from
+the first word of "oh so".
 
 | File | IPA keys | Description | Author | License | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -45,3 +49,28 @@ faded, and peak-normalized. Diphthongs are composed at runtime from two of these
 | `close-back-rounded-vowel.wav` | u, uː | Close back rounded vowel | No machine-readable author provided. Denelson83 assumed (based on copyright claims). | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Close_back_rounded_vowel.ogg |
 | `open-mid-central-unrounded-vowel.wav` | ɜː, ɝː | Open-mid central unrounded vowel | No machine-readable author provided. Denelson83 assumed (based on copyright claims). | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Open-mid_central_unrounded_vowel.ogg |
 | `mid-central-vowel.wav` | ə, ɚ | Mid-central vowel | No machine-readable author provided. Denelson83 assumed (based on copyright claims). | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Mid-central_vowel.ogg |
+
+## Single diphthong recordings
+
+| File | IPA | Speaker | License | Source |
+| --- | --- | --- | --- | --- |
+| `diphthong-eɪ.wav` | eɪ | Vealhurl | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Vealhurl-ay.wav |
+| `diphthong-aɪ.wav` | aɪ | SpringProof | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-SpringProof-eye.wav |
+| `diphthong-aʊ.wav` | aʊ | Pvanp7 | CC0 | https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Pvanp7-aʊ_(diphthong).wav |
+| `diphthong-oʊ.wav` | oʊ | Grendelkhan | CC0 | https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-oh.wav |
+| `diphthong-əʊ.wav` | əʊ (British) | Vealhurl | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Vealhurl-oh_so.wav |
+| `diphthong-ɔɪ.wav` | ɔɪ | Vealhurl | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Vealhurl-oy.wav |
+
+## Release-only plosive recordings
+
+These are the first 30–34 ms (the release plus the very start of the following vowel) cut from
+CC0 words. They contain no added schwa and are used for the letter cards.
+
+| File | IPA | Source word | Speaker | License | Source |
+| --- | --- | --- | --- | --- | --- |
+| `plosive-p.wav` | p | pot | Grendelkhan | CC0 | https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-pot.wav |
+| `plosive-b.wav` | b | bat | Grendelkhan | CC0 | https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-bat.wav |
+| `plosive-t.wav` | t | top | Grendelkhan | CC0 | https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-top.wav |
+| `plosive-d.wav` | d | dog | Grendelkhan | CC0 | https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-dog.wav |
+| `plosive-k.wav` | k | cat | Grendelkhan | CC0 | https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-cat.wav |
+| `plosive-g.wav` | g, ɡ | goat | Grendelkhan | CC0 | https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Grendelkhan-goat.wav |

@@ -44,7 +44,10 @@ from services.ocr import (
     validate_ocr_image,
 )
 from services.phonics import (
+    _HUMAN_BASE,
+    _HUMAN_COMPOSITE,
     generate_phoneme_audio,
+    generate_single_phoneme_audio,
     phonemes_for_ipa,
     phonics_for_word,
     syllable_audio_text,
@@ -149,11 +152,12 @@ class PronunciationServiceTests(TestCase):
 
     def test_british_ipa_uses_britfone_and_learner_symbols(self):
         self.assertEqual(ipa_for_word("water", "uk"), "ˈwɔːtə")
-        self.assertEqual(ipa_for_word("comfortable", "uk"), "ˈkʌmftəbəl")
+        self.assertEqual(ipa_for_word("comfortable", "uk"), "ˈkʌmfətəbəl")
         self.assertEqual(ipa_for_word("thought", "uk"), "θɔːt")
         self.assertEqual(ipa_for_word("don't", "uk"), "dəʊnt")
         self.assertEqual(ipa_for_word("named"), "neɪmd")
         self.assertEqual(ipa_for_word("named", "uk"), "neɪmd")
+        self.assertEqual(ipa_for_word("family", "uk"), "ˈfæməli")
         self.assertIsNone(ipa_for_word("shazhengzhong", "uk"))
         self.assertEqual(accent_label("uk"), "英式")
         self.assertEqual(accent_label("us"), "美式")
@@ -195,6 +199,22 @@ class PronunciationServiceTests(TestCase):
         self.assertEqual(voice, "human-commons-ipa")
         self.assertGreater(duration_ms, 0)
         self.assertGreater(len(wav), 1000)
+
+    def test_diphthongs_use_one_complete_recording(self):
+        for phoneme in ("eɪ", "aɪ", "aʊ", "oʊ"):
+            self.assertNotIn(phoneme, _HUMAN_COMPOSITE)
+            self.assertIn("diphthong-", _HUMAN_BASE[phoneme])
+            wav, voice, duration_ms = generate_single_phoneme_audio(phoneme)
+            self.assertTrue(wav.startswith(b"RIFF"))
+            self.assertEqual(voice, "human-commons-ipa")
+            self.assertGreater(duration_ms, 300)
+
+    def test_stops_keep_only_a_short_release(self):
+        for phoneme in ("p", "b", "t", "d", "k", "g"):
+            _wav, _voice, duration_ms = generate_single_phoneme_audio(
+                phoneme
+            )
+            self.assertLessEqual(duration_ms, 60)
 
     def test_analyze_sentence_marks_unknown_and_preserves_order(self):
         tokens = analyze_sentence("I wrote water for Shazhengzhong.")
@@ -2979,6 +2999,19 @@ class PhonicsAudioTests(AudioTestBase):
             self.assertTrue(second.json()["cached"])
             self.assertEqual(WordTtsRender.objects.count(), 1)
 
+    def test_single_phoneme_audio_prefers_human_recording(self):
+        _diary, sentence = self.make_sentence(text="paper")
+        token = sentence.tokens.get(surface="paper")
+        url = reverse("word_phoneme_audio", args=[token.id, 0])
+        with patch("diaries.views._azure_single_phoneme_payload") as azure:
+            response = self.client.post(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["ok"])
+        azure.assert_not_called()
+        render = WordTtsRender.objects.get(owner=self.owner)
+        self.assertEqual(render.provider, "human_phoneme")
+        self.assertLessEqual(render.audio.duration_ms, 60)
+
     def test_lookup_phonics_audio_uses_lookup_target(self):
         lookup = lookup_word(self.owner, "water")
         url = reverse(
@@ -3497,6 +3530,59 @@ class WordCardTests(AudioTestBase):
         )
         self.assertTrue(payload["syllable_sequence_url"])
         self.assertEqual(WordLookup.objects.count(), 1)
+
+    def test_word_card_returns_british_syllables_for_family(self):
+        self.owner.accent = User.Accent.UK
+        self.owner.save(update_fields=["accent"])
+        _diary, sentence = self.make_sentence(text="family")
+        token = sentence.tokens.get(surface="family")
+        response = self.client.post(reverse("word_card", args=[token.id]))
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["ipa"], "ˈfæməli")
+        self.assertEqual(payload["syllables"], ["fa", "mi", "ly"])
+        self.assertEqual(
+            [item["ipa"] for item in payload["phonetic_syllables"]],
+            ["ˈfæ", "mə", "li"],
+        )
+        self.assertEqual(
+            payload["syllable_phonemes"],
+            [["f", "æ"], ["m", "ə"], ["l", "i"]],
+        )
+        self.assertEqual(
+            [(item["letter"], item["phoneme"]) for item in payload["letter_cards"]],
+            [
+                ("f", "f"),
+                ("a", "æ"),
+                ("m", "m"),
+                ("i", "ə"),
+                ("l", "l"),
+                ("y", "i"),
+            ],
+        )
+
+    def test_word_card_aligns_spoken_and_written_syllables(self):
+        self.owner.accent = User.Accent.UK
+        self.owner.save(update_fields=["accent"])
+        _diary, sentence = self.make_sentence(text="vegetable")
+        token = sentence.tokens.get(surface="vegetable")
+        response = self.client.post(reverse("word_card", args=[token.id]))
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["ipa"], "ˈvedʒtəbəl")
+        self.assertEqual(payload["syllables"], ["ve", "ge", "ta", "ble"])
+        self.assertEqual(
+            [item["ipa"] for item in payload["phonetic_syllables"]],
+            ["ˈvedʒ", "tə", "bəl"],
+        )
+        self.assertEqual(
+            payload["syllable_phonemes"],
+            [["v", "e", "dʒ"], ["t", "ə"], ["b", "ə", "l"]],
+        )
+        self.assertEqual(
+            "".join(item["letter"] for item in payload["letter_cards"]),
+            "vegetable",
+        )
 
     def test_word_card_returns_phonics_cards_for_tabby(self):
         _diary, sentence = self.make_sentence(text="tabby")

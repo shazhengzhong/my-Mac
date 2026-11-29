@@ -58,6 +58,7 @@
   let naturalTimers = [];
   let phonemeTileElements = [];
   let syllableChipElements = [];
+  let syllableButtonElements = [];
   let loop = false;
   let primed = false;
   let dragStartY = 0;
@@ -379,6 +380,7 @@
     syllableList.replaceChildren();
     phonemeTileElements = [];
     syllableChipElements = [];
+    syllableButtonElements = [];
     if (phonemeTiles) {
       phonemeTiles.replaceChildren();
       phonemeTiles.hidden = true;
@@ -448,6 +450,7 @@
       button.addEventListener("click", () => {
         void playSyllable(index);
       });
+      syllableButtonElements.push(button);
       syllableList.appendChild(button);
     });
 
@@ -515,6 +518,10 @@
         void playSyllableSequence();
       };
     }
+  }
+
+  function syllableTarget(index) {
+    return syllableButtonElements[index] || syllableChipElements[index] || null;
   }
 
   function clearNaturalTimers() {
@@ -594,7 +601,7 @@
       audio.addEventListener("error", done);
       timeoutId = window.setTimeout(
         done,
-        Math.max(600, Number(durationMs) || 1000) + 350,
+        Math.max(250, Number(durationMs) || 1000) + 350,
       );
       audio.pause();
       audio.loop = false;
@@ -660,7 +667,7 @@
         if (!syllablePayloads[index]) {
           return;
         }
-        const chip = syllableChipElements[index];
+        const chip = syllableTarget(index);
         if (chip) {
           chip.classList.add("is-playing");
         }
@@ -699,8 +706,12 @@
           if (run !== naturalRunId || activeCard !== card) {
             return;
           }
-          await playSyllableOnce(groupIndex);
-          await new Promise((resolve) => window.setTimeout(resolve, 80));
+          // A one-syllable word is its own blend; the final whole-word play
+          // already covers it, so avoid saying the word twice.
+          if (groups.length > 1) {
+            await playSyllableOnce(groupIndex);
+            await new Promise((resolve) => window.setTimeout(resolve, 80));
+          }
         }
       } else {
         for (let index = 0; index < phonemePayloads.length; index += 1) {
@@ -781,7 +792,7 @@
         if (run !== naturalRunId || activeCard !== card) {
           return;
         }
-        const chip = syllableChipElements[index];
+        const chip = syllableTarget(index);
         if (chip) {
           chip.classList.add("is-playing");
         }

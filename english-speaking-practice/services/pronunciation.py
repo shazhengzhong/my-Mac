@@ -393,8 +393,8 @@ def _normalize_british_ipa(raw: str) -> str:
 
 
 @lru_cache(maxsize=1)
-def _britfone() -> dict[str, str]:
-    entries: dict[str, str] = {}
+def _britfone() -> dict[str, tuple[str, ...]]:
+    entries: dict[str, tuple[str, ...]] = {}
     if not _BRITFONE_PATH.exists():
         return entries
     with _BRITFONE_PATH.open(encoding="utf-8") as dictionary:
@@ -406,10 +406,8 @@ def _britfone() -> dict[str, str]:
             word = word.replace("_", " ")
             if not word or " " in word or not raw_ipa.strip():
                 continue
-            entries.setdefault(
-                word,
-                _normalize_british_ipa(raw_ipa.strip()),
-            )
+            normalized = _normalize_british_ipa(raw_ipa.strip())
+            entries[word] = (*entries.get(word, ()), normalized)
     return entries
 
 
@@ -420,7 +418,18 @@ def ipa_for_word(normalized_word: str, accent: str = "us") -> str | None:
     if not normalized_word:
         return None
     if accent == "uk":
-        return display_ipa(_britfone().get(normalized_word, "")) or None
+        variants = _britfone().get(normalized_word, ())
+        if not variants:
+            return None
+        us_syllables = phonetic_syllables_for_word(normalized_word, "us")
+        target = len(us_syllables)
+        selected = variants[0]
+        if target:
+            selected = min(
+                variants,
+                key=lambda item: abs(_ipa_syllable_count(item) - target),
+            )
+        return display_ipa(selected) or None
     if accent != "us":
         return None
     try:

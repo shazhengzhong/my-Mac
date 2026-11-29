@@ -2,6 +2,7 @@
 
 import logging
 import re
+from dataclasses import replace
 from urllib.parse import urlencode
 from xml.sax.saxutils import escape, quoteattr
 
@@ -50,6 +51,7 @@ from services.phonics import (
     syllables_for_word,
 )
 from services.pronunciation import (
+    PhoneticSyllable,
     accent_label,
     display_ipa,
     normalize_word,
@@ -891,53 +893,196 @@ def generate_sentence_tts(request, sentence_id, speed):
     return _sentence_redirect(sentence.version.diary_id, sentence.id)
 
 
-def _syllable_phoneme_groups(phonics, accent):
-    """Phoneme groups per syllable for US and UK display.
+_UK_VOWELS = {
+    "i",
+    "iː",
+    "u",
+    "ɪ",
+    "e",
+    "æ",
+    "ɑː",
+    "ɒ",
+    "ɔː",
+    "ʊ",
+    "uː",
+    "ʌ",
+    "ɜː",
+    "ə",
+    "eɪ",
+    "aɪ",
+    "ɔɪ",
+    "aʊ",
+    "əʊ",
+    "ɪə",
+    "eə",
+    "ɛə",
+    "ʊə",
+}
+# English onset clusters allowed in the maximal-onset pass.  Single consonants
+# are handled separately; clusters longer than three are always split.
+_UK_ONSETS = {
+    "pl", "pr", "bl", "br", "tr", "dr", "kl", "kr", "gl", "gr",
+    "fl", "fr", "θr", "ʃr", "θw", "dw", "tw", "kw", "gw", "sw",
+    "sp", "st", "sk", "sm", "sn", "sl", "hj", "pj", "bj", "tj", "dj",
+    "kj", "gj", "fj", "vj", "θj", "mj", "nj", "lj", "sj", "zj",
+    "spl", "spr", "str", "skr", "skw", "spj", "stj", "skj",
+}
+_UK_SINGLE_CONSONANTS = {
+    "p", "b", "t", "d", "k", "g", "ɡ", "f", "v", "θ", "ð", "s", "z",
+    "ʃ", "ʒ", "h", "m", "n", "l", "r", "ɹ", "w", "j", "tʃ", "dʒ",
+}
 
-    US uses the CMU phonetic syllables. UK has no CMU syllable objects, so
-    borrow the US phone counts when they line up with the spelling syllables;
-    otherwise distribute the UK IPA symbols evenly across spelling syllables.
+
+def _split_uk_syllables(phonemes: list[str]) -> list[list[str]]:
+    """Split a British IPA phoneme list at vowel nuclei.
+
+    English syllables each have one vowel nucleus.  Consonants between two
+    nuclei go to the following syllable when the suffix is a legal onset
+    (maximal onset), otherwise the extra consonants stay in the coda.
     """
-    if accent == "us":
-        return [
-            list(phonemes_for_ipa(item.ipa))
-            for item in phonics.phonetic_syllables
-        ]
+    vowels = [
+        index for index, phoneme in enumerate(phonemes)
+        if phoneme in _UK_VOWELS
+    ]
+    if len(vowels) <= 1:
+        return [list(phonemes)] if phonemes else []
+    boundaries = [0]
+    for previous, current in zip(vowels, vowels[1:]):
+        cluster = phonemes[previous + 1 : current]
+        onset_size = 0
+        for size in range(min(3, len(cluster)), 0, -1):
+            suffix = cluster[-size:]
+            if (
+                len(suffix) == 1
+                and suffix[0] in _UK_SINGLE_CONSONANTS
+            ) or "".join(suffix) in _UK_ONSETS:
+                onset_size = size
+                break
+        boundary = current - onset_size
+        if boundary <= boundaries[-1]:
+            boundary = current
+        boundaries.append(boundary)
+    boundaries.append(len(phonemes))
+    return [
+        phonemes[start:end]
+        for start, end in zip(boundaries, boundaries[1:])
+        if end > start
+    ]
 
-    written = list(phonics.syllables)
-    phones = list(phonics.phonemes)
-    if not written or not phones:
-        return []
-    us_syllables = phonetic_syllables_for_word(
-        phonics.normalized_word,
-        "us",
-    )
-    counts = [len(item.phones.split()) for item in us_syllables]
-    if sum(counts) == len(phones) and len(counts) == len(written):
-        pass
-    else:
-        total = len(phones)
-        count = len(written)
-        base, extra = divmod(total, count)
-        counts = [
-            base + (1 if index < extra else 0)
-            for index in range(count)
+
+def _uk_phonics(data):
+    """Add British phonetic syllables derived from the British IPA."""
+    if data.accent != "uk" or not data.phonemes:
+        return None
+    groups = _split_uk_syllables(list(data.phonemes))
+    if not groups or len(groups) > len(data.syllables):
+        return None
+    stress_mark = ""
+    if "ˈ" in data.ipa:
+        stress_mark = "ˈ"
+    elif "ˌ" in data.ipa:
+        stress_mark = "ˌ"
+    stressed_index = 0
+    if stress_mark:
+        stress_at = data.ipa.index(stress_mark)
+        stressed_index = sum(
+            1 for phoneme in phonemes_for_ipa(data.ipa[:stress_at])
+            if phoneme in _UK_VOWELS
+        )
+        stressed_index = min(stressed_index, len(groups) - 1)
+    phonetic = []
+    for index, group in enumerate(groups):
+        ipa = "".join(group)
+        stressed = index == stressed_index and len(groups) > 1
+        if stressed:
+            ipa = stress_mark + ipa
+        phonetic.append(
+            PhoneticSyllable(
+                ipa=ipa,
+                phones=" ".join(group),
+                stressed=stressed,
+            )
+        )
+    return replace(data, phonetic_syllables=tuple(phonetic))
+
+
+def _align_written_syllables(
+    written: list[str],
+    count: int,
+) -> tuple[str, ...]:
+    """Merge spelling syllables until they line up with spoken syllables.
+
+    Some words have fewer spoken syllables than written ones (vegetable ->
+    veg·ta·ble).  Letter cards follow the spoken groups; merging the shortest
+    adjacent pair keeps the original letters in order.
+    """
+    parts = list(written)
+    if count < 1 or count >= len(parts):
+        return tuple(parts)
+    while len(parts) > count:
+        best_index = 0
+        best_score = len(parts[0]) + len(parts[1])
+        for index in range(1, len(parts) - 1):
+            score = len(parts[index]) + len(parts[index + 1])
+            if score < best_score:
+                best_score = score
+                best_index = index
+        parts[best_index : best_index + 2] = [
+            parts[best_index] + parts[best_index + 1]
         ]
+    return tuple(parts)
+
+
+def _syllable_phoneme_groups(phonics, accent):
+    """Return phoneme groups aligned to the spelling syllables."""
+    written = list(phonics.syllables)
+    if not written or not phonics.phonemes:
+        return []
+    if phonics.phonetic_syllables:
+        if phonics.accent == "uk":
+            groups = [
+                item.phones.split()
+                for item in phonics.phonetic_syllables
+            ]
+        else:
+            groups = [
+                list(phonemes_for_ipa(item.ipa))
+                for item in phonics.phonetic_syllables
+            ]
+        if len(groups) <= len(written):
+            return groups
+    total = len(phonics.phonemes)
+    count = len(written)
+    base, extra = divmod(total, count)
+    counts = [
+        base + (1 if index < extra else 0)
+        for index in range(count)
+    ]
     groups = []
     cursor = 0
     for count in counts:
-        groups.append(phones[cursor : cursor + count])
+        groups.append(list(phonics.phonemes[cursor : cursor + count]))
         cursor += count
     return groups
 
 
 def _phonics_for_card(word: str, accent: str):
-    """Use US phoneme data for UK cards until full UK syllable data exists."""
+    """Use British phoneme syllables when they align with the spelling.
+
+    Britfone does not cover every word and some British reductions have fewer
+    spoken syllables than the written split (vegetable -> veg·ta·ble).  In
+    those cases the US CMU card data is a complete, tested fallback; the word
+    audio and dictionary IPA still follow the user's accent.
+    """
     data = phonics_for_word(word, accent)
-    if accent == "uk":
-        us_data = phonics_for_word(word, "us")
-        if us_data.phonemes and us_data.phonetic_syllables:
-            return us_data
+    if accent != "uk":
+        return data
+    british = _uk_phonics(data)
+    if british is not None:
+        return british
+    us_data = phonics_for_word(word, "us")
+    if us_data.phonemes and us_data.phonetic_syllables:
+        return us_data
     return data
 
 
@@ -994,16 +1139,10 @@ def word_card(request, token_id):
     phonics = _phonics_for_card(token.surface, accent)
     syllables = list(phonics.syllables)
     syllable_phoneme_groups = _syllable_phoneme_groups(phonics, accent)
-    if accent == "us":
-        phonetic_syllables = [
-            {"ipa": item.ipa, "stressed": item.stressed}
-            for item in phonics.phonetic_syllables
-        ]
-    else:
-        phonetic_syllables = [
-            {"ipa": "".join(group), "stressed": False}
-            for group in syllable_phoneme_groups
-        ]
+    phonetic_syllables = [
+        {"ipa": item.ipa, "stressed": item.stressed}
+        for item in phonics.phonetic_syllables
+    ]
     tts = _tts_status()
     assessment = _assessment_status()
     syllable_audio_urls = []
@@ -1020,9 +1159,13 @@ def word_card(request, token_id):
         )
 
     syllable_phonemes = syllable_phoneme_groups
+    card_syllables = _align_written_syllables(
+        syllables,
+        len(syllable_phonemes),
+    )
     letter_cards = []
     phoneme_cursor = 0
-    for index, written_syllable in enumerate(syllables):
+    for index, written_syllable in enumerate(card_syllables):
         letters = list(written_syllable)
         phones = (
             syllable_phonemes[index]
@@ -1440,7 +1583,7 @@ def _azure_ipa_sequence_payload(
     ):
         return None
 
-    data = phonics_for_word(word, accent)
+    data = _phonics_for_card(word, accent)
     phonetic = list(data.phonetic_syllables)
     if not phonetic:
         return None
@@ -1569,7 +1712,7 @@ def _azure_ipa_syllable_payload(
     ):
         return None
 
-    data = phonics_for_word(word, accent)
+    data = _phonics_for_card(word, accent)
     phonetic = list(data.phonetic_syllables)
     if index < 0 or index >= len(phonetic):
         return None
@@ -1675,7 +1818,7 @@ def _human_natural_phonics_payload(
     lookup=None,
 ):
     """Human phoneme recordings blended into the Azure whole-word reading."""
-    data = phonics_for_word(word, accent)
+    data = _phonics_for_card(word, accent)
     try:
         phoneme_wav, unit_timings, blend_duration = (
             generate_blended_phoneme_audio(data)
@@ -1800,7 +1943,7 @@ def _human_single_phoneme_payload(
     sentence=None,
     lookup=None,
 ):
-    data = phonics_for_word(word, accent)
+    data = _phonics_for_card(word, accent)
     phonemes = list(data.phonemes)
     if index < 0 or index >= len(phonemes):
         return None
@@ -1817,7 +1960,7 @@ def _human_single_phoneme_payload(
         speed="word",
         rate=0,
         text=f"{word}|{index}|{phoneme}",
-        context=f"{accent}|human-phoneme:v1",
+        context=f"{accent}|human-phoneme:v2",
     )
     existing = (
         WordTtsRender.objects.filter(
@@ -1904,7 +2047,7 @@ def _azure_natural_phonics_payload(
         provider, "synthesize_ipa_ssml"
     ):
         return None
-    data = phonics_for_word(word, accent)
+    data = _phonics_for_card(word, accent)
     phonemes = list(data.phonemes)
     if not phonemes:
         return None
@@ -2032,7 +2175,7 @@ def _azure_single_phoneme_payload(
         provider, "synthesize_ipa_ssml"
     ):
         return None
-    data = phonics_for_word(word, accent)
+    data = _phonics_for_card(word, accent)
     phonemes = list(data.phonemes)
     if index < 0 or index >= len(phonemes):
         return None
@@ -2285,6 +2428,26 @@ def word_syllable_audio(request, token_id, index):
             payload, status = slice_payload
             return JsonResponse(payload, status=status)
 
+        if data.accent == "uk":
+            fallback = (
+                data.syllables[index]
+                if index < len(data.syllables)
+                else ""
+            )
+            payload, status = _word_text_audio_payload(
+                request,
+                text=fallback,
+                word=token.surface,
+                accent=data.accent,
+                cache_style="phonics_uk_syllable_text",
+                context=(
+                    f"{data.accent}:{data.normalized_word}:{index}:uk-text:v1"
+                ),
+                sentence=token.sentence,
+                error_message="音节发音生成失败，请稍后再试。",
+            )
+            return JsonResponse(payload, status=status)
+
         item = phonetic[index]
         ssml = (
             f'<speak><phoneme alphabet="cmu" ph="{item.phones}">'
@@ -2341,7 +2504,7 @@ def word_phoneme_audio(request, token_id, index):
             {"ok": False, "error": "这个音素不存在。"},
             status=400,
         )
-    payload = _azure_single_phoneme_payload(
+    payload = _human_single_phoneme_payload(
         request,
         word=token.surface,
         accent=data.accent,
@@ -2349,7 +2512,7 @@ def word_phoneme_audio(request, token_id, index):
         sentence=token.sentence,
     )
     if payload is None:
-        payload = _human_single_phoneme_payload(
+        payload = _azure_single_phoneme_payload(
             request,
             word=token.surface,
             accent=data.accent,
@@ -3223,6 +3386,20 @@ def _phonics_audio_response(request, *, token=None, lookup=None, mode):
             )
             if slice_payload is not None:
                 payload, status = slice_payload
+                return JsonResponse(payload, status=status)
+
+            if data.accent == "uk":
+                payload, status = _word_text_audio_payload(
+                    request,
+                    text=syllable_audio_text(data),
+                    word=display_word,
+                    accent=data.accent,
+                    cache_style="phonics_uk_sequence_text",
+                    context=f"{data.accent}:uk-seq-text:v1",
+                    sentence=token.sentence if token is not None else None,
+                    lookup=lookup if lookup is not None else None,
+                    error_message="音节示范音频保存失败，请稍后再试。",
+                )
                 return JsonResponse(payload, status=status)
 
             parts = []
