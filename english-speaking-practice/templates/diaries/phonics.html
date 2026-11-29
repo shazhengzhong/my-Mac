@@ -42,7 +42,7 @@
     <p class="phonics-ipa">
       {% if phonics.ipa %}
         <span class="ipa">/{{ phonics.ipa }}/</span>
-        <span class="muted">{{ phonics.accent_label }}</span>
+        <span class="muted">{{ transcription_label }}</span>
       {% else %}
         <span class="ipa unknown">{{ phonics.accent_label }}音未收录</span>
       {% endif %}
@@ -85,8 +85,8 @@
     <audio class="phonics-audio" controls preload="none" hidden></audio>
 
     <p class="muted small phonics-note">
-      「自然拼读」逐个播放真人音素录音，最后接整词自然发音；音素来自
-      Wikimedia Commons 真人录音（CC BY-SA 3.0，署名见项目内 CREDITS.md）。
+      「自然拼读」逐段播放固定音素，最后接整词自然发音；音素与整词使用
+      同一 Azure 音色。音标按美音 KK / 英音 DJ 体系显示。
       「音节拼读」按音节播放，再合成整词。
     </p>
   </section>

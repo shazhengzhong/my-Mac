@@ -384,6 +384,229 @@ def normalize_word(word: str) -> str:
     return (word or "").strip().lower().replace("’", "'")
 
 
+# Learner-facing transcription systems.  Internally the app keeps broad IPA
+# (CMUdict/Britfone) for audio, syllabification and phoneme lookup; these
+# convert only the strings shown in the UI.
+KK = "KK"
+DJ = "DJ"
+_TRANSCRIPTION_MULTI = (
+    "tʃ", "dʒ", "eɪ", "aɪ", "aʊ", "oʊ", "əʊ", "ɔɪ", "ɪə", "eə", "ɛə",
+    "ʊə", "ɑː", "ɔː", "ɜː", "iː", "uː", "ər", "ɜr", "ɑr", "ɔr", "ɪr",
+    "ɛr", "ʊr", "ɝː", "ˈ", "ˌ",
+)
+_KK_TO_IPA = {
+    "i": "i",
+    "ɪ": "ɪ",
+    "e": "eɪ",
+    "ɛ": "ɛ",
+    "æ": "æ",
+    "ɑ": "ɑ",
+    "ɔ": "ɔ",
+    "o": "oʊ",
+    "ʊ": "ʊ",
+    "u": "u",
+    "ʌ": "ʌ",
+    "ə": "ə",
+    "ɝ": "ɜr",
+    "ɚ": "ər",
+    "aɪ": "aɪ",
+    "aʊ": "aʊ",
+    "ɔɪ": "ɔɪ",
+    "ɑr": "ɑr",
+    "ɔr": "ɔr",
+    "ɪr": "ɪr",
+    "ɛr": "ɛr",
+    "ʊr": "ʊr",
+    "'": "ˈ",
+    ",": "ˌ",
+}
+_DJ_TO_IPA = {
+    "i": "i",
+    "iː": "iː",
+    "ɪ": "ɪ",
+    "e": "e",
+    "ɛ": "e",
+    "æ": "æ",
+    "ɑ": "ɑː",
+    "ɑː": "ɑː",
+    "ɒ": "ɒ",
+    "ɔ": "ɔː",
+    "ɔː": "ɔː",
+    "ʊ": "ʊ",
+    "u": "u",
+    "uː": "uː",
+    "ʌ": "ʌ",
+    "ə": "ə",
+    "ɜː": "ɜː",
+    "ɝ": "ɜː",
+    "ɚ": "ə",
+    "eɪ": "eɪ",
+    "aɪ": "aɪ",
+    "ɔɪ": "ɔɪ",
+    "aʊ": "aʊ",
+    "əʊ": "əʊ",
+    "oʊ": "əʊ",
+    "ɪə": "ɪə",
+    "eə": "eə",
+    "ɛə": "eə",
+    "ʊə": "ʊə",
+    "ɑr": "ɑː",
+    "ɔr": "ɔː",
+    "ɪr": "ɪə",
+    "ɛr": "eə",
+    "ʊr": "ʊə",
+    "ˈ": "ˈ",
+    "ˌ": "ˌ",
+}
+_IPA_TO_KK = {
+    "i": "i",
+    "iː": "i",
+    "ɪ": "ɪ",
+    "e": "ɛ",
+    "eɪ": "e",
+    "ɛ": "ɛ",
+    "æ": "æ",
+    "ɑ": "ɑ",
+    "ɑː": "ɑ",
+    "ɒ": "ɑ",
+    "ɔ": "ɔ",
+    "ɔː": "ɔ",
+    "oʊ": "o",
+    "o": "o",
+    "əʊ": "o",
+    "ʊ": "ʊ",
+    "u": "u",
+    "uː": "u",
+    "ʌ": "ʌ",
+    "ə": "ə",
+    "ɜː": "ɝ",
+    "ɝ": "ɝ",
+    "ɝː": "ɝ",
+    "ɜr": "ɝ",
+    "ɚ": "ɚ",
+    "ər": "ɚ",
+    "aɪ": "aɪ",
+    "aʊ": "aʊ",
+    "ɔɪ": "ɔɪ",
+    "ɑr": "ɑr",
+    "ɔr": "ɔr",
+    "ɪr": "ɪr",
+    "ɛr": "ɛr",
+    "ʊr": "ʊr",
+    "ɪə": "ɪr",
+    "eə": "ɛr",
+    "ɛə": "ɛr",
+    "ʊə": "ʊr",
+    "ˈ": "'",
+    "ˌ": ",",
+}
+_IPA_TO_DJ = {
+    "i": "i",
+    "iː": "iː",
+    "ɪ": "ɪ",
+    "e": "e",
+    "ɛ": "e",
+    "æ": "æ",
+    "ɑ": "ɑː",
+    "ɑː": "ɑː",
+    "ɒ": "ɒ",
+    "ɔ": "ɔː",
+    "ɔː": "ɔː",
+    "ʊ": "ʊ",
+    "u": "u",
+    "uː": "uː",
+    "ʌ": "ʌ",
+    "ə": "ə",
+    "ɜː": "ɜː",
+    "ɝ": "ɜː",
+    "ɝː": "ɜː",
+    "ɜr": "ɜː",
+    "ɚ": "ə",
+    "ər": "ə",
+    "eɪ": "eɪ",
+    "aɪ": "aɪ",
+    "ɔɪ": "ɔɪ",
+    "aʊ": "aʊ",
+    "əʊ": "əʊ",
+    "oʊ": "əʊ",
+    "o": "əʊ",
+    "ɪə": "ɪə",
+    "eə": "eə",
+    "ɛə": "eə",
+    "ʊə": "ʊə",
+    "ɑr": "ɑː",
+    "ɔr": "ɔː",
+    "ɪr": "ɪə",
+    "ɛr": "eə",
+    "ʊr": "ʊə",
+    "ˈ": "ˈ",
+    "ˌ": "ˌ",
+}
+_TRANSCRIPTION_TOKENS = tuple(
+    sorted(_TRANSCRIPTION_MULTI, key=len, reverse=True)
+)
+
+
+def transcription_for_accent(accent: str) -> str:
+    return DJ if accent == "uk" else KK
+
+
+def transcription_label(accent: str) -> str:
+    return "DJ 英音" if accent == "uk" else "KK 美音"
+
+
+def _transcribe(ipa: str, mapping: dict[str, str]) -> str:
+    value = (ipa or "").strip().strip("/").strip()
+    output: list[str] = []
+    index = 0
+    while index < len(value):
+        token = next(
+            (
+                candidate
+                for candidate in _TRANSCRIPTION_TOKENS
+                if value.startswith(candidate, index)
+            ),
+            None,
+        )
+        if token is not None:
+            output.append(mapping.get(token, token))
+            index += len(token)
+            continue
+        char = value[index]
+        if char in mapping:
+            output.append(mapping[char])
+        elif char not in {" ", "·"}:
+            output.append(char)
+        else:
+            output.append(char)
+        index += 1
+    return "".join(output)
+
+
+def to_kk(ipa: str) -> str:
+    return _transcribe(ipa, _IPA_TO_KK)
+
+
+def to_dj(ipa: str) -> str:
+    return _transcribe(ipa, _IPA_TO_DJ)
+
+
+def from_kk(value: str) -> str:
+    return _transcribe(value, _KK_TO_IPA)
+
+
+def from_dj(value: str) -> str:
+    return _transcribe(value, _DJ_TO_IPA)
+
+
+def to_transcription(ipa: str, accent: str) -> str:
+    return to_dj(ipa) if accent == "uk" else to_kk(ipa)
+
+
+def from_transcription(value: str, accent: str) -> str:
+    return from_dj(value) if accent == "uk" else from_kk(value)
+
+
 def accent_label(accent: str) -> str:
     return ACCENT_LABELS.get(accent, ACCENT_LABELS["us"])
 

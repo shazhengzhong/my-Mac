@@ -61,6 +61,10 @@ from services.syllable_audio import (
 from services.pronunciation import (
     accent_label,
     display_ipa,
+    from_dj,
+    from_kk,
+    to_dj,
+    to_kk,
     analyze_sentence,
     clean_manual_ipa,
     ipa_for_word,
@@ -151,6 +155,16 @@ class PronunciationServiceTests(TestCase):
 
     def test_unknown_word_is_not_guessed(self):
         self.assertIsNone(ipa_for_word("shazhengzhong"))
+
+    def test_kk_and_dj_transcription_conversion(self):
+        self.assertEqual(to_kk("ˈwɔtər"), "'wɔtɚ")
+        self.assertEqual(to_kk("neɪmd"), "nemd")
+        self.assertEqual(to_kk("ˈɛvri"), "'ɛvri")
+        self.assertEqual(to_dj("ˈwɔːtə"), "ˈwɔːtə")
+        self.assertEqual(to_dj("ˈfæməli"), "ˈfæməli")
+        self.assertEqual(from_kk("'wɔtɚ"), "ˈwɔtər")
+        self.assertEqual(from_kk("'kɝli"), "ˈkɜrli")
+        self.assertEqual(from_dj("ˈwɔːtə"), "ˈwɔːtə")
 
     def test_british_ipa_uses_britfone_and_learner_symbols(self):
         self.assertEqual(ipa_for_word("water", "uk"), "ˈwɔːtə")
@@ -2671,7 +2685,7 @@ class WordLookupPageTests(DiaryFixtureMixin, TestCase):
         response = self.client.post(reverse("word_lookup"), {"q": "water"})
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "water")
-        self.assertContains(response, "ˈwɔtər")
+        self.assertContains(response, "&#x27;wɔtɚ")
         self.assertContains(response, "wa·ter")
         self.assertContains(response, "模拟释义")
         self.assertContains(response, "data-word-play")
@@ -2687,7 +2701,7 @@ class WordLookupPageTests(DiaryFixtureMixin, TestCase):
 
         response = self.client.post(reverse("word_lookup"), {"q": "named"})
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "/neɪmd/")
+        self.assertContains(response, "/nemd/")
         self.assertNotContains(response, "/ˈneɪmd/")
 
     def test_lookup_page_reuses_cached_word(self):
@@ -2866,7 +2880,7 @@ class AccentIPATests(DiaryFixtureMixin, TestCase):
         _diary, _version, token = self._water_diary()
         response = self.client.post(reverse("word_card", args=[token.id]))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["ipa"], "ˈwɔtər")
+        self.assertEqual(response.json()["ipa"], "'wɔtɚ")
 
     def test_lookup_page_uses_uk_ipa_for_uk_user(self):
         lookup_word(self.owner, "water")
@@ -2929,7 +2943,7 @@ class PhonicsPageTests(DiaryFixtureMixin, TestCase):
         self.assertContains(response, "音节拼读")
         self.assertContains(response, "wa")
         self.assertContains(response, "ter")
-        self.assertContains(response, "ˈwɔtər")
+        self.assertContains(response, "&#x27;wɔtɚ")
         self.assertContains(response, 'data-phonics-mode="phoneme"')
         self.assertContains(response, 'data-phonics-mode="syllable"')
 
@@ -3552,7 +3566,7 @@ class WordCardTests(AudioTestBase):
         payload = response.json()
         self.assertTrue(payload["ok"])
         self.assertEqual(payload["word"], "water")
-        self.assertEqual(payload["ipa"], "ˈwɔtər")
+        self.assertEqual(payload["ipa"], "'wɔtɚ")
         self.assertEqual(payload["syllables"], ["wa", "ter"])
         self.assertTrue(payload["senses"])
         self.assertIn("模拟释义", payload["senses"][0]["meaning"])
@@ -3664,10 +3678,10 @@ class WordCardTests(AudioTestBase):
 
     def test_word_card_groups_digraphs_and_r_controlled_vowels(self):
         cases = {
-            "fur": [("f", "f"), ("ur", "ɜr")],
+            "fur": [("f", "f"), ("ur", "ɝ")],
             "curly": [
                 ("c", "k"),
-                ("ur", "ɜr"),
+                ("ur", "ɝ"),
                 ("l", "l"),
                 ("y", "i"),
             ],
@@ -3675,7 +3689,7 @@ class WordCardTests(AudioTestBase):
                 ("y", "j"),
                 ("e", "ɛ"),
                 ("ll", "l"),
-                ("ow", "oʊ"),
+                ("ow", "o"),
             ],
             "doesn't": [
                 ("d", "d"),
@@ -3686,7 +3700,7 @@ class WordCardTests(AudioTestBase):
             ],
             "named": [
                 ("n", "n"),
-                ("a-e", "eɪ"),
+                ("a-e", "e"),
                 ("m", "m"),
                 ("d", "d"),
             ],
@@ -3711,11 +3725,11 @@ class WordCardTests(AudioTestBase):
         response = self.client.post(reverse("word_card", args=[token.id]))
         self.assertEqual(response.status_code, 200)
         payload = response.json()
-        self.assertEqual(payload["ipa"], "ˈɛvri")
+        self.assertEqual(payload["ipa"], "'ɛvri")
         self.assertEqual(payload["phonemes"], ["ɛ", "v", "r", "i"])
         self.assertEqual(
             [item["ipa"] for item in payload["phonetic_syllables"]],
-            ["ˈɛv", "ri"],
+            ["'ɛv", "ri"],
         )
         self.assertEqual(
             [(card["letter"], card["phoneme"]) for card in payload["letter_cards"]],
@@ -3727,6 +3741,22 @@ class WordCardTests(AudioTestBase):
                 ("y", "i"),
             ],
         )
+
+    def test_word_card_exposes_kk_and_dj_labels(self):
+        token = self._water_token()
+        payload = self.client.post(
+            reverse("word_card", args=[token.id])
+        ).json()
+        self.assertEqual(payload["transcription"], "KK")
+        self.assertEqual(payload["transcription_label"], "KK 美音")
+
+        self.owner.accent = User.Accent.UK
+        self.owner.save(update_fields=["accent"])
+        payload = self.client.post(
+            reverse("word_card", args=[token.id])
+        ).json()
+        self.assertEqual(payload["transcription"], "DJ")
+        self.assertEqual(payload["transcription_label"], "DJ 英音")
 
     def test_word_card_groups_british_r_controlled_vowels(self):
         self.owner.accent = User.Accent.UK
@@ -3804,8 +3834,8 @@ class WordCardTests(AudioTestBase):
         response = self.client.post(reverse("word_card", args=[token.id]))
         self.assertEqual(response.status_code, 200)
         payload = response.json()
-        self.assertEqual(payload["ipa"], "neɪmd")
-        self.assertEqual(payload["phonetic_syllables"][0]["ipa"], "neɪmd")
+        self.assertEqual(payload["ipa"], "nemd")
+        self.assertEqual(payload["phonetic_syllables"][0]["ipa"], "nemd")
 
     def test_word_card_reuses_cached_dictionary_entry(self):
         token = self._water_token()

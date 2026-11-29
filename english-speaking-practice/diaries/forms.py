@@ -6,6 +6,8 @@ from services.pronunciation import (
     MAX_IPA_LENGTH,
     clean_manual_ipa,
     display_ipa,
+    from_transcription,
+    to_transcription,
 )
 
 from .models import DiaryEntry
@@ -87,8 +89,11 @@ class IpaCorrectionForm(forms.Form):
         for token in self.tokens:
             field_name = f"ipa_{token.pk.hex}"
             self.token_fields.append((token, field_name))
-            initial = display_ipa(
-                token.ipa_uk if self.accent == "uk" else token.ipa
+            initial = to_transcription(
+                display_ipa(
+                    token.ipa_uk if self.accent == "uk" else token.ipa
+                ),
+                self.accent,
             )
             self.fields[field_name] = forms.CharField(
                 required=False,
@@ -100,7 +105,9 @@ class IpaCorrectionForm(forms.Form):
                         "class": "ipa-input",
                         "autocomplete": "off",
                         "spellcheck": "false",
-                        "aria-label": f"{token.surface} 的音标",
+                        "aria-label": (
+                            f"{token.surface} 的 KK/DJ 音标"
+                        ),
                     }
                 ),
             )
@@ -111,8 +118,13 @@ class IpaCorrectionForm(forms.Form):
             if field_name not in cleaned_data:
                 continue
             try:
-                cleaned_data[field_name] = clean_manual_ipa(
+                cleaned = clean_manual_ipa(
                     cleaned_data.get(field_name, "")
+                )
+                cleaned_data[field_name] = (
+                    from_transcription(cleaned, self.accent)
+                    if cleaned
+                    else ""
                 )
             except ValueError as exc:
                 self.add_error(field_name, str(exc))

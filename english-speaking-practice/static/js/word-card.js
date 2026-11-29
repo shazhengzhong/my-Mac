@@ -900,10 +900,9 @@
     renderWord(data);
     renderIPA(data);
     if (accentBadge) {
-      accentBadge.textContent = (data.accent_label || "美式").replace(
-        "式",
-        "音",
-      );
+      accentBadge.textContent =
+        data.transcription_label ||
+        (data.accent_label || "美式").replace("式", "音");
     }
     renderSenses(data);
     configureAssess(data);

@@ -18,7 +18,8 @@
 - 当前图标：方案 **08 双语气泡**（白底，蓝色大气泡 + 珊瑚色小气泡）。
 - 日记详情页：上方“阅读”卡片（默认全英文、可切换全中文/全英文，可收起；全英文按空行分段，同一段内自动折行，全文正常/慢速朗读、逐词高亮、单词可点）；下方“中英对照”卡片（每句正常/慢读 + 整句录音 + 录音历史，单词可点）。
 - 正文不显示音标；点击单词从底部弹出半屏单词卡，卡内显示彩色分词、音标、中文词性/释义、单词发音/循环、单分数录音测评 + 录音回放、拼写音节卡片、音标音节、音素卡片、自然拼读 + 音节拼读，支持向下滑关闭。
-- 单音节词显示时不带重音符号：CMUdict/Britfone 源数据也会给单音节词标 `ˈ`，显示层用 `display_ipa()` 去掉；例如 named→/neɪmd/、thought→/θɔt/、bed→/bɛd/。旧 `WordToken`/`WordLookup` 里已存的重音标记也会在单词卡、查词页和音标校对表单里被显示层修正。
+- **音标显示体系：美音 KK，英音 DJ，不再把 IPA 直接显示给用户。** 内部仍保存 IPA 供音频、音节切分和音素索引使用，只在 `word_card`、查词页、拼读页和音标校对表单的显示层转换。例：美音 water `/'wɔtɚ/`、named `/nemd/`、every `/'ɛv·ri/`；英音 water `/ˈwɔːtə/`、named `/neɪmd/`、every `/ˈev·ri/`。单词卡右上角显示 `KK 美音` / `DJ 英音`；音标校对表单输入 KK/DJ，保存前再转回内部 IPA。
+- 单音节词显示时不带重音符号：CMUdict/Britfone 源数据也会给单音节词标 `ˈ`，内部用 `display_ipa()` 去掉，再转 KK/DJ；例如 named 美音 `/nemd/`、thought 美音 `/θɔt/`、bed 美音 `/bɛd/`。旧 `WordToken`/`WordLookup` 里已存的重音标记也会在显示层修正。
 - 旧的独立练习弹层、正文音标、中文释义朗读按钮、`view-mode` 切换均已移除。
 - 单词卡不显示“播放中/播放完毕”文字；底部状态区预留高度，避免上下闪跳。
 - 朗读中的当前词用蓝色高亮，已读过的词变蓝色字、不变暗；句子和全文 TTS 时间戳统一由 `static/js/tts-timings.js` 对齐。Azure SDK 提供逐词时间戳；旧 CosyVoice 时间戳曾出现重复词、跨句合并词（如 `freshI`）和省略号标点，时间轴脚本会去重、把合并词按字符比例拆开、跳过无法匹配的碎片，并在词与词之间补间，不再整段回退到按长度估算。
@@ -38,7 +39,7 @@
 - 单音素音频全部来自**同一个 Azure 音色**（美音 Aria / 英音 Sonia），不再混入 OLS/Lingua Libre/Commons 人声，避免拼读时突然换声。`words/us|uk/` 是从自然单词里按腾讯 SOE 音素时间轴切出的停音、塞擦音、双元音和卷舌音（如 eɪ 来自 "say"、ɜr 来自 "fur"、ər 来自 "water"，都是一段连续音，不是两个音拼接）；`fixed/us|uk/` 是单元音和 f/v/s/z/h/m/n/l/r/w/j/θ/ð/ʃ/ʒ/ŋ 的中性独立 IPA 固定 WAV。播放时只读本地文件，不调用 TTS；连续音由前端放慢播放，不用循环素材；音色是 AI 合成（CREDITS.md 已披露）。旧的 Yun-lab7/Commons/OLS/Lingua Libre 文件只保留追溯，不进入主映射。用 `scripts/build_fixed_phonemes.py` 和 `scripts/build_word_phonemes.py` 重建。需要服务器有 `ffmpeg`。切分失败（无 ffmpeg、SOE 无音素时间轴、OOV 数量不一致）才回退 CMU SSML。UK 无音标音节数据时回退到 Azure 拼写音节文本。
 - 翻译/手动保存英文后，以及打开已有日记详情页时，会后台预生成当前口音的**每句正常朗读**和**每个唯一单词的 IPA 音频**（`diaries/audio_prewarm.py`，线程执行，不阻塞请求；单元测试关闭 `AUDIO_PREWARM_ENABLED`）。命令行可手动补：`.venv/bin/python manage.py prewarm_diary_audio --diary <id> --accent us|uk`。首次打开旧日记会触发后台预热；已有日记也可用命令一次性补齐。
 - 播放延迟：单音素改由 `phonemes/<path>` 直接返回固定 WAV（`Cache-Control: private, max-age=31536000, immutable`），单词卡打开时前端立即 `fetch(..., {cache:"force-cache"})` 预取，点击字母卡直接播放，不再 POST 生成。单词发音在点开单词时用 `data-word-tts-url` 与卡片请求并行预取；句子朗读在页面加载后按 350ms 错峰预取并缓存音频。TTS/单词音频响应改为可私有缓存（录音仍 `no-store`）。首次出现的新词/新句仍可能需要合成；参考 APP 那种“点开即响”通常是内置真人录音/离线包，不是点击时才云端 TTS。
-- `every` 使用人工校对的 `/ˈɛvri/`（两音节 `ˈɛv·ri`，音素 `/ɛ/ /v/ /r/ /i/`），不采用 CMUdict 的三音节 `EH V ER IY`；美式优先走 `_US_IPA_OVERRIDES` / `_US_SYLLABLE_OVERRIDES`，英式为 `/ˈevri/`。这不是 KK 音标，仍是 IPA；`/ər/` 来自 CMUdict 的 `ER0`。
+- `every` 使用人工校对的内部 IPA `/ˈɛvri/`（两音节，音素 `/ɛ/ /v/ /r/ /i/`），不采用 CMUdict 的三音节 `EH V ER IY`；美式优先走 `_US_IPA_OVERRIDES` / `_US_SYLLABLE_OVERRIDES`，英式为 `/ˈevri/`。界面显示：KK `/'ɛv·ri/`、DJ `/ˈev·ri/`。`/ər/` 来自 CMUdict 的 `ER0`，不是 KK。
 - 字母卡按字形分组，不再逐字母硬套：`ur`（fur/curly）、`ll`（yellow）、`ow`（yellow）、`es`（doesn't 的 /z/）、`a-e`（named）、`'t`（doesn't）都作为一个卡；`doesn't` 不再误判 `o-e` 魔法 e。元音/辅音卡片和实际音素类型不匹配时标为静音，避免把 `/t/` 贴到 `e` 上。单词按钮的 Azure 单词语音改为 IPA SSML（`word_ipa`），减少孤立单词的句末重音。
 - 录音测评：单词卡只显示一个分数，录音保留并可在分数旁点击回放；低于 70 分播放警示音，70 分及以上播放正确提示音。
 - 测评提示音采用组合方案：高分（≥70）用试听页 **11 号美音语音 “Great!”**；低分（<70）用试听页 **1 号木琴的低分音**（G4→C4 下行）。`static/audio/assess-high.wav` / `assess-low.wav` 分别是这两段音频。浏览器只播放一份 HTML audio；Web Audio 只作后备。
@@ -54,7 +55,7 @@ source .venv/bin/activate
 python manage.py test
 ```
 
-- 目前测试数：252 个，全部通过。
+- 目前测试数：254 个，全部通过。
 - 音节切分依赖系统 `ffmpeg`（当前已安装在 `/opt/homebrew/bin/ffmpeg`）；缺失时自动回退 CMU SSML。
 - HTTP 开发服务：`python manage.py runserver 0.0.0.0:8000`
 - HTTPS 局域网服务：`.venv/bin/python manage.py runserver_plus 0.0.0.0:8443 --cert-file var/certs/lan-cert.pem --key-file var/certs/lan-key.pem`

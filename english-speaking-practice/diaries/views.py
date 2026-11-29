@@ -63,6 +63,9 @@ from services.pronunciation import (
     normalize_word,
     phonetic_syllables_for_word,
     syllable_hint,
+    to_transcription,
+    transcription_for_accent,
+    transcription_label,
 )
 from services.syllable_audio import (
     SyllableAudioError,
@@ -798,7 +801,7 @@ def edit_sentence_ipa(request, sentence_id):
                 WordToken.objects.filter(pk=token.pk).update(**update)
         messages.success(
             request,
-            f"{accent_label(accent)}音标已更新。",
+            f"{transcription_for_accent(accent)} 音标已更新。",
         )
         return redirect("diary_detail", diary_id=sentence.version.diary_id)
 
@@ -1136,7 +1139,10 @@ def word_card(request, token_id):
     syllables = list(phonics.syllables)
     syllable_phoneme_groups = _syllable_phoneme_groups(phonics, accent)
     phonetic_syllables = [
-        {"ipa": item.ipa, "stressed": item.stressed}
+        {
+            "ipa": to_transcription(item.ipa, accent),
+            "stressed": item.stressed,
+        }
         for item in phonics.phonetic_syllables
     ]
     tts = _tts_status()
@@ -1162,23 +1168,33 @@ def word_card(request, token_id):
     letter_cards = list(
         letter_cards_for_word(token.surface, phonics.phonemes)
     )
+    for card in letter_cards:
+        card["phoneme"] = to_transcription(card["phoneme"], accent)
 
     return JsonResponse(
         {
             "ok": True,
             "word": token.surface,
-            "ipa": (
-                phonics.ipa
-                or display_ipa(
-                    token.ipa_uk if accent == "uk" else token.ipa
-                )
+            "ipa": to_transcription(
+                (
+                    phonics.ipa
+                    or display_ipa(
+                        token.ipa_uk if accent == "uk" else token.ipa
+                    )
+                ),
+                accent,
             ),
             "syllables": syllables,
             "phonetic_syllables": phonetic_syllables,
-            "phonemes": list(phonics.phonemes),
+            "phonemes": [
+                to_transcription(phoneme, accent)
+                for phoneme in phonics.phonemes
+            ],
             "letter_cards": letter_cards,
             "syllable_phonemes": syllable_phonemes,
             "accent_label": accent_label(accent),
+            "transcription": transcription_for_accent(accent),
+            "transcription_label": transcription_label(accent),
             "senses": senses,
             "warning": warning,
             "tts_ready": tts["ready"],
@@ -3292,8 +3308,26 @@ def _phonics_page_context(
     sentence=None,
     lookup=None,
 ):
+    data = phonics_for_word(display_word, request.user.accent)
+    accent = request.user.accent
+    display = replace(
+        data,
+        ipa=to_transcription(data.ipa, accent),
+        phonemes=tuple(
+            to_transcription(phoneme, accent)
+            for phoneme in data.phonemes
+        ),
+        phonetic_syllables=tuple(
+            replace(
+                syllable,
+                ipa=to_transcription(syllable.ipa, accent),
+            )
+            for syllable in data.phonetic_syllables
+        ),
+    )
     return {
-        "phonics": phonics_for_word(display_word, request.user.accent),
+        "phonics": display,
+        "transcription_label": transcription_label(accent),
         "sentence": sentence,
         "lookup": lookup,
         "back_url": back_url,
@@ -3582,11 +3616,17 @@ def word_lookup(request):
 
     accent = request.user.accent
     if lookup is not None:
-        lookup.display_ipa = (
-            ipa_for_word(lookup.word, accent)
-            or display_ipa(lookup.ipa_uk if accent == "uk" else lookup.ipa)
-            or ""
+        lookup.display_ipa = to_transcription(
+            (
+                ipa_for_word(lookup.word, accent)
+                or display_ipa(
+                    lookup.ipa_uk if accent == "uk" else lookup.ipa
+                )
+                or ""
+            ),
+            accent,
         )
+        lookup.transcription_label = transcription_label(accent)
     lookup_url = reverse("word_lookup")
     accent_next = (
         f"{lookup_url}?{urlencode({'q': query})}" if query else lookup_url
@@ -3603,6 +3643,7 @@ def word_lookup(request):
             "assessment": _assessment_status(),
             "accent": accent,
             "accent_label": accent_label(accent),
+            "transcription_label": transcription_label(accent),
             "accent_next": accent_next,
         },
     )
