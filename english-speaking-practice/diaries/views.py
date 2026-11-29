@@ -45,6 +45,7 @@ from services.phonics import (
     generate_blended_phoneme_audio,
     generate_phoneme_audio,
     generate_single_phoneme_audio,
+    letter_cards_for_word,
     phonics_for_word,
     phonemes_for_ipa,
     syllable_audio_text,
@@ -1007,33 +1008,6 @@ def _uk_phonics(data):
     return replace(data, phonetic_syllables=tuple(phonetic))
 
 
-def _align_written_syllables(
-    written: list[str],
-    count: int,
-) -> tuple[str, ...]:
-    """Merge spelling syllables until they line up with spoken syllables.
-
-    Some words have fewer spoken syllables than written ones (vegetable ->
-    vege·ta·ble).  Letter cards follow the spoken groups; merging the shortest
-    adjacent pair keeps the original letters in order.
-    """
-    parts = list(written)
-    if count < 1 or count >= len(parts):
-        return tuple(parts)
-    while len(parts) > count:
-        best_index = 0
-        best_score = len(parts[0]) + len(parts[1])
-        for index in range(1, len(parts) - 1):
-            score = len(parts[index]) + len(parts[index + 1])
-            if score < best_score:
-                best_score = score
-                best_index = index
-        parts[best_index : best_index + 2] = [
-            parts[best_index] + parts[best_index + 1]
-        ]
-    return tuple(parts)
-
-
 def _syllable_phoneme_groups(phonics, accent):
     """Return phoneme groups aligned to the spelling syllables."""
     written = list(phonics.syllables)
@@ -1160,109 +1134,19 @@ def word_card(request, token_id):
         )
 
     syllable_phonemes = syllable_phoneme_groups
-    card_syllables = _align_written_syllables(
-        syllables,
-        len(syllable_phonemes),
+    letter_cards = list(
+        letter_cards_for_word(token.surface, phonics.phonemes)
     )
-    letter_cards = []
-    phoneme_cursor = 0
-    for index, written_syllable in enumerate(card_syllables):
-        letters = list(written_syllable)
-        phones = (
-            syllable_phonemes[index]
-            if index < len(syllable_phonemes)
-            else []
-        )
-        # A syllabic -le ending is /əl/: the l carries /l/ and the final e is
-        # silent.  Keep the schwa available in the phoneme list but do not
-        # attach it to the e card.
-        syllabic_le = (
-            len(letters) >= 2
-            and letters[-1].lower() == "e"
-            and letters[-2].lower() == "l"
-            and len(phones) >= 2
-            and phones[-1] not in _UK_VOWELS
-            and phones[-2] in {"ə", "ɪ"}
-        )
-        display_letters = list(letters)
-        leading_silent = False
-        if len(letters) > len(phones):
-            if (
-                len(letters) >= 2
-                and letters[0].lower() == letters[1].lower()
-            ):
-                # happy -> ha + ppy: the first doubled letter is silent.
-                display_letters = ["", *letters[1:]]
-                leading_silent = True
-            else:
-                silent_e = next(
-                    (
-                        position
-                        for position, letter in enumerate(letters)
-                        if letter.lower() == "e" and position > 0
-                    ),
-                    None,
-                )
-                if silent_e is not None:
-                    vowel_index = next(
-                        (
-                            position
-                            for position in range(silent_e - 1, -1, -1)
-                            if letters[position].lower() in "aeiouy"
-                        ),
-                        None,
-                    )
-                    if vowel_index is not None:
-                        # named -> n + a-e + m + d.
-                        display_letters = [
-                            *letters[:vowel_index],
-                            f"{letters[vowel_index]}-e",
-                            *letters[vowel_index + 1 : silent_e],
-                            *letters[silent_e + 1 :],
-                        ]
-        for letter_index, letter in enumerate(display_letters):
-            phone_index = (
-                letter_index - 1
-                if leading_silent
-                else letter_index
-            )
-            if syllabic_le:
-                if letter_index == len(display_letters) - 2:
-                    phone_index = len(phones) - 1
-                elif letter_index == len(display_letters) - 1:
-                    phone_index = -1
-            if 0 <= phone_index < len(phones):
-                phone = phones[phone_index]
-            else:
-                phone = ""
-            if (
-                letter_index == len(display_letters) - 1
-                and phone_index >= 0
-                and len(phones) > phone_index
-            ):
-                phone = "".join(phones[max(0, phone_index) :])
-            letter_cards.append(
-                {
-                    "letter": letter,
-                    "phoneme": phone,
-                    "phoneme_index": (
-                        phoneme_cursor + phone_index
-                        if phone and phone_index >= 0
-                        else None
-                    ),
-                }
-            )
-        phoneme_cursor += len(phones)
 
     return JsonResponse(
         {
             "ok": True,
             "word": token.surface,
             "ipa": (
-                display_ipa(
+                phonics.ipa
+                or display_ipa(
                     token.ipa_uk if accent == "uk" else token.ipa
                 )
-                or phonics.ipa
             ),
             "syllables": syllables,
             "phonetic_syllables": phonetic_syllables,
@@ -2076,16 +1960,48 @@ def _azure_natural_phonics_payload(
     if not phonemes:
         return None
 
-    parts: list[str] = []
-    for index, phoneme in enumerate(phonemes):
-        parts.append(
-            f"<phoneme alphabet=\"ipa\" ph={quoteattr(phoneme)}>"
-            f"{escape(phoneme)}</phoneme>"
+    groups = _syllable_phoneme_groups(data, data.accent)
+    word_part = escape(word.strip())
+    if data.ipa:
+        word_part = (
+            f"<phoneme alphabet=\"ipa\" ph={quoteattr(data.ipa)}>"
+            f"{word_part}</phoneme>"
         )
-        if index + 1 < len(phonemes):
-            parts.append('<break time="30ms"/>')
-    parts.append('<break time="250ms"/>')
-    parts.append(escape(word.strip()))
+    parts: list[str] = [word_part, '<break time="250ms"/>']
+    if groups:
+        for group_index, group in enumerate(groups):
+            for phoneme in group:
+                parts.append(
+                    f"<phoneme alphabet=\"ipa\" ph={quoteattr(phoneme)}>"
+                    f"{escape(phoneme)}</phoneme>"
+                    '<break time="30ms"/>'
+                )
+            if len(groups) > 1:
+                syllable = (
+                    data.phonetic_syllables[group_index].ipa
+                    if group_index < len(data.phonetic_syllables)
+                    else "".join(group)
+                )
+                label = (
+                    data.syllables[group_index]
+                    if group_index < len(data.syllables)
+                    else syllable
+                )
+                parts.append(
+                    f"<phoneme alphabet=\"ipa\" ph={quoteattr(syllable)}>"
+                    f"{escape(label)}</phoneme>"
+                    '<break time="150ms"/>'
+                )
+        parts.append('<break time="250ms"/>')
+    else:
+        for phoneme in phonemes:
+            parts.append(
+                f"<phoneme alphabet=\"ipa\" ph={quoteattr(phoneme)}>"
+                f"{escape(phoneme)}</phoneme>"
+                '<break time="30ms"/>'
+            )
+        parts.append('<break time="250ms"/>')
+    parts.append(word_part)
 
     language = "en-GB" if provider.voice.startswith("en-GB") else "en-US"
     ssml_text = (
@@ -2104,8 +2020,16 @@ def _azure_natural_phonics_payload(
         style="phonics_azure_ipa_natural",
         speed="word",
         rate=provider.speech_rate("word"),
-        text=word + "|" + "|".join(phonemes),
-        context=f"{accent}|azure-ipa-natural:v4",
+        text=(
+            word
+            + "|"
+            + "|".join(phonemes)
+            + "|"
+            + "|".join(
+                item.ipa for item in data.phonetic_syllables
+            )
+        ),
+        context=f"{accent}|azure-ipa-natural:v5",
     )
     existing = (
         WordTtsRender.objects.filter(
@@ -2847,6 +2771,7 @@ def _word_tts_payload(
     text: str,
     word: str,
     accent: str,
+    ipa: str = "",
     sentence=None,
     lookup=None,
 ):
@@ -2861,12 +2786,36 @@ def _word_tts_payload(
     quota_consumed = False
     for provider in candidates:
         is_edge = provider.provider == "edge_tts"
+        use_ipa = (
+            not is_edge
+            and bool(ipa)
+            and provider.provider == "azure"
+            and hasattr(provider, "synthesize_ipa_ssml")
+        )
         if is_edge:
             ssml_text = ""
             use_ssml = False
             style = "natural"
             speed = "word"
             context = "edge:v1"
+        elif use_ipa:
+            language = (
+                "en-GB"
+                if provider.voice.startswith("en-GB")
+                else "en-US"
+            )
+            ssml_text = (
+                '<speak version="1.0" '
+                'xmlns="http://www.w3.org/2001/10/synthesis" '
+                f'xml:lang="{language}">'
+                f"<voice name={quoteattr(provider.voice)}>"
+                f'<phoneme alphabet="ipa" ph={quoteattr(ipa)}>'
+                f"{escape(text)}</phoneme></voice></speak>"
+            )
+            use_ssml = False
+            style = "word_ipa"
+            speed = "word"
+            context = f"word-ipa:v1|{ipa}"
         else:
             ssml_text = word_tts_ssml(text)
             use_ssml = bool(ssml_text) and hasattr(provider, "synthesize_ssml")
@@ -2919,6 +2868,12 @@ def _word_tts_payload(
             if is_edge:
                 result = provider.synthesize(
                     text,
+                    speed=speed,
+                    style=style,
+                )
+            elif use_ipa:
+                result = provider.synthesize_ipa_ssml(
+                    ssml_text,
                     speed=speed,
                     style=style,
                 )
@@ -2987,11 +2942,21 @@ def _word_tts_payload(
 @never_cache
 def word_tts(request, token_id):
     token = _owned_token(request, token_id)
+    ipa = (
+        ipa_for_word(token.surface, request.user.accent)
+        or (
+            token.ipa_uk
+            if request.user.accent == "uk"
+            else token.ipa
+        )
+        or ""
+    )
     payload, status = _word_tts_payload(
         request,
         text=token.surface,
         word=token.surface,
         accent=request.user.accent,
+        ipa=ipa,
         sentence=token.sentence,
     )
     return JsonResponse(payload, status=status)
@@ -3563,9 +3528,11 @@ def word_lookup(request):
 
     accent = request.user.accent
     if lookup is not None:
-        lookup.display_ipa = display_ipa(
-            lookup.ipa_uk if accent == "uk" else lookup.ipa
-        ) or (ipa_for_word(lookup.word, accent) or "")
+        lookup.display_ipa = (
+            ipa_for_word(lookup.word, accent)
+            or display_ipa(lookup.ipa_uk if accent == "uk" else lookup.ipa)
+            or ""
+        )
     lookup_url = reverse("word_lookup")
     accent_next = (
         f"{lookup_url}?{urlencode({'q': query})}" if query else lookup_url
@@ -3592,11 +3559,21 @@ def word_lookup(request):
 @never_cache
 def lookup_tts(request, lookup_id):
     lookup = get_object_or_404(WordLookup, pk=lookup_id)
+    ipa = (
+        ipa_for_word(lookup.word, request.user.accent)
+        or (
+            lookup.ipa_uk
+            if request.user.accent == "uk"
+            else lookup.ipa
+        )
+        or ""
+    )
     payload, status = _word_tts_payload(
         request,
         text=lookup.word,
         word=lookup.display_word,
         accent=request.user.accent,
+        ipa=ipa,
         lookup=lookup,
     )
     return JsonResponse(payload, status=status)

@@ -1,21 +1,23 @@
 # Fixed IPA phoneme library
 
-The primary letter-card library is a fixed set of mono 22,050 Hz WAVs:
+The primary letter-card library is a fixed set of mono 22,050 Hz WAVs cut from
+**one Azure AI Speech voice per accent** (`en-US-AriaNeural` / `en-GB-SoniaNeural`),
+the same voice used for whole-word and sentence audio:
 
-- **Consonants** come from [Open Letter Sounds](https://github.com/purplecomputerorg/openlettersounds)
-  (CC0, voice `marin`), a phonics-specific library where stops are clipped with no added "uh".
-- **Vowels and the remaining consonants** are fixed WAVs generated once from Azure AI Speech
-  (`en-US-AriaNeural` / `en-GB-SoniaNeural`) under `fixed/us/` and `fixed/uk/`. These are
-  AI-generated voices; playback reads the stored WAV and does not call TTS. They are trimmed,
-  faded and peak-normalized. Generate them with `scripts/build_fixed_phonemes.py` if the
-  directory is missing.
-- **Diphthongs** are single human recordings from Lingua Libre / Wikimedia Commons. They are
-  not two vowels spliced together.
-- The older Yun-lab7/Commons recordings are retained for reference but are **not used by the
-  primary mapping**; they were the source of the impure letter-name sounds.
-
-Rhotic and centering combinations (`ɪə`, `eə`, `ʊə`, `ɑr`, `ɔr`, `ɜr`, `ər`, `ɪr`, `ɛr`, `ʊr`)
-are still composed at runtime from the fixed vowel + /r/ recordings.
+- `words/us/`, `words/uk/`: stops, affricates, vowels, diphthongs and rhotics cut
+  from a natural carrier word. The cut is a single contiguous phone span (for
+  example `/ɜr/` from "fur", `/eɪ/` from "say", `/ər/` from "water"), not a
+  splice of separate vowels. Source word/timings are in `words/<accent>/sources.json`.
+- `fixed/us/`, `fixed/uk/`: isolated IPA phonemes for f/v/s/z/h/m/n/l/r/w/j and
+  θ/ð/ʃ/ʒ/ŋ, where a short isolated clip is cleaner than a word cut.
+- Playback reads these stored WAVs; it does **not** call TTS.
+- **AI-generated voice disclosure:** these files are synthesized by Azure AI
+  Speech, not recordings of a human speaker. Azure paid-tier output-use terms
+  apply. Regenerate with `scripts/build_fixed_phonemes.py` and
+  `scripts/build_word_phonemes.py`.
+- The older Open Letter Sounds, Lingua Libre and Yun-lab7/Commons files are kept
+  for traceability but are **not used by the primary mapping**. They were the
+  source of the inconsistent human/AI voice switching.
 
 ## Historical Yun-lab7/Commons recordings (reference only)
 
@@ -61,7 +63,7 @@ phoneme mapping.
 | `open-mid-central-unrounded-vowel.wav` | ɜː, ɝː | Open-mid central unrounded vowel | No machine-readable author provided. Denelson83 assumed (based on copyright claims). | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Open-mid_central_unrounded_vowel.ogg |
 | `mid-central-vowel.wav` | ə, ɚ | Mid-central vowel | No machine-readable author provided. Denelson83 assumed (based on copyright claims). | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Mid-central_vowel.ogg |
 
-## Open Letter Sounds (CC0)
+## Historical Open Letter Sounds (reference only)
 
 | Directory | Contents | Author | License | Source |
 | --- | --- | --- | --- | --- |
@@ -70,18 +72,28 @@ phoneme mapping.
 The files were resampled from 24,000 Hz to 22,050 Hz; the original trimming and loudness
 normalization were kept. See `ols/LICENSE`.
 
-## Azure fixed phonemes (AI-generated)
+## Azure carrier-word slices (AI-generated, primary)
+
+| Directory | Contents | Voice | Source |
+| --- | --- | --- | --- |
+| `words/us/` | stops, affricates, vowels, diphthongs, rhotics | en-US-AriaNeural | Carrier words listed in `words/us/sources.json` |
+| `words/uk/` | stops, affricates, vowels, diphthongs, rhotics | en-GB-SoniaNeural | Carrier words listed in `words/uk/sources.json` |
+
+## Azure fixed phonemes (AI-generated, primary)
 
 | Directory | Contents | Voice | Usage |
 | --- | --- | --- | --- |
-| `fixed/us/` | æ, ɛ, ɪ, i, iː, ɑ, ʌ, ʊ, u, uː, ɔ, ɔː, ə, ɚ, ɝ, θ, ð, ʃ, ʒ, ŋ, tʃ | en-US-AriaNeural | Stored WAV, no runtime TTS |
-| `fixed/uk/` | æ, e, ɪ, i, iː, ɑː, ɒ, ɔː, ʊ, u, uː, ʌ, ɜː, ə, θ, ð, ʃ, ʒ, ŋ, tʃ | en-GB-SoniaNeural | Stored WAV, no runtime TTS |
+| `fixed/us/` | f, v, s, z, h, m, n, l, r, w, j, θ, ð, ʃ, ʒ, ŋ | en-US-AriaNeural | Stored WAV, no runtime TTS |
+| `fixed/uk/` | f, v, s, z, h, m, n, l, r, w, j, θ, ð, ʃ, ʒ, ŋ | en-GB-SoniaNeural | Stored WAV, no runtime TTS |
+
+Older fixed vowel files remain in these directories for reference; the primary vowel,
+diphthong and rhotic mapping now uses `words/<accent>/`.
 
 These files are synthesized with Azure AI Speech and are disclosed as AI-generated voice.
 They are not recordings of a human speaker. Generated on the paid Azure Speech tier; see the
 Azure Product Terms for output-use rights. Each file is trimmed, faded and peak-normalized.
 
-## Single diphthong recordings
+## Historical human diphthong recordings (reference only)
 
 | File | IPA | Speaker | License | Source |
 | --- | --- | --- | --- | --- |

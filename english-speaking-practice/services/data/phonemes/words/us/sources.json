@@ -1,0 +1,502 @@
+{
+ "p": {
+  "symbol": "p",
+  "word": "pot",
+  "labels": [
+   "p"
+  ],
+  "mode": "one",
+  "file": "p70.wav",
+  "start_ms": 40,
+  "end_ms": 170,
+  "duration_ms": 141
+ },
+ "b": {
+  "symbol": "b",
+  "word": "bat",
+  "labels": [
+   "b"
+  ],
+  "mode": "one",
+  "file": "p62.wav",
+  "start_ms": 50,
+  "end_ms": 130,
+  "duration_ms": 91
+ },
+ "t": {
+  "symbol": "t",
+  "word": "top",
+  "labels": [
+   "t"
+  ],
+  "mode": "one",
+  "file": "p74.wav",
+  "start_ms": 60,
+  "end_ms": 190,
+  "duration_ms": 141
+ },
+ "d": {
+  "symbol": "d",
+  "word": "dog",
+  "labels": [
+   "d"
+  ],
+  "mode": "one",
+  "file": "p64.wav",
+  "start_ms": 40,
+  "end_ms": 180,
+  "duration_ms": 151
+ },
+ "k": {
+  "symbol": "k",
+  "word": "cat",
+  "labels": [
+   "k"
+  ],
+  "mode": "one",
+  "file": "p6b.wav",
+  "start_ms": 60,
+  "end_ms": 190,
+  "duration_ms": 141
+ },
+ "g": {
+  "symbol": "g",
+  "word": "goat",
+  "labels": [
+   "g"
+  ],
+  "mode": "one",
+  "file": "p67.wav",
+  "start_ms": 40,
+  "end_ms": 180,
+  "duration_ms": 151
+ },
+ "tʃ": {
+  "symbol": "tʃ",
+  "word": "chip",
+  "labels": [
+   "ch"
+  ],
+  "mode": "one",
+  "file": "p74_283.wav",
+  "start_ms": 60,
+  "end_ms": 230,
+  "duration_ms": 181
+ },
+ "dʒ": {
+  "symbol": "dʒ",
+  "word": "jump",
+  "labels": [
+   "jh"
+  ],
+  "mode": "one",
+  "file": "p64_292.wav",
+  "start_ms": 50,
+  "end_ms": 190,
+  "duration_ms": 151
+ },
+ "æ": {
+  "symbol": "æ",
+  "word": "cat",
+  "labels": [
+   "ae"
+  ],
+  "mode": "one",
+  "file": "pe6.wav",
+  "start_ms": 190,
+  "end_ms": 430,
+  "duration_ms": 251
+ },
+ "ɛ": {
+  "symbol": "ɛ",
+  "word": "bed",
+  "labels": [
+   "eh"
+  ],
+  "mode": "one",
+  "file": "p25b.wav",
+  "start_ms": 120,
+  "end_ms": 360,
+  "duration_ms": 251
+ },
+ "e": {
+  "symbol": "e",
+  "word": "bed",
+  "labels": [
+   "eh"
+  ],
+  "mode": "one",
+  "file": "p65.wav",
+  "start_ms": 120,
+  "end_ms": 360,
+  "duration_ms": 251
+ },
+ "ɪ": {
+  "symbol": "ɪ",
+  "word": "sit",
+  "labels": [
+   "ih"
+  ],
+  "mode": "one",
+  "file": "p26a.wav",
+  "start_ms": 290,
+  "end_ms": 490,
+  "duration_ms": 211
+ },
+ "i": {
+  "symbol": "i",
+  "word": "see",
+  "labels": [
+   "iy"
+  ],
+  "mode": "one",
+  "file": "p69.wav",
+  "start_ms": 320,
+  "end_ms": 670,
+  "duration_ms": 361
+ },
+ "iː": {
+  "symbol": "iː",
+  "word": "see",
+  "labels": [
+   "iy"
+  ],
+  "mode": "one",
+  "file": "p69_2d0.wav",
+  "start_ms": 320,
+  "end_ms": 670,
+  "duration_ms": 361
+ },
+ "ɑ": {
+  "symbol": "ɑ",
+  "word": "father",
+  "labels": [
+   "aa"
+  ],
+  "mode": "one",
+  "file": "p251.wav",
+  "start_ms": 240,
+  "end_ms": 390,
+  "duration_ms": 161
+ },
+ "ɑː": {
+  "symbol": "ɑː",
+  "word": "father",
+  "labels": [
+   "aa"
+  ],
+  "mode": "one",
+  "file": "p251_2d0.wav",
+  "start_ms": 240,
+  "end_ms": 390,
+  "duration_ms": 161
+ },
+ "ʌ": {
+  "symbol": "ʌ",
+  "word": "cup",
+  "labels": [
+   "ah"
+  ],
+  "mode": "one",
+  "file": "p28c.wav",
+  "start_ms": 180,
+  "end_ms": 400,
+  "duration_ms": 231
+ },
+ "ʊ": {
+  "symbol": "ʊ",
+  "word": "book",
+  "labels": [
+   "uh"
+  ],
+  "mode": "one",
+  "file": "p28a.wav",
+  "start_ms": 140,
+  "end_ms": 340,
+  "duration_ms": 211
+ },
+ "u": {
+  "symbol": "u",
+  "word": "food",
+  "labels": [
+   "uw"
+  ],
+  "mode": "one",
+  "file": "p75.wav",
+  "start_ms": 250,
+  "end_ms": 490,
+  "duration_ms": 251
+ },
+ "uː": {
+  "symbol": "uː",
+  "word": "food",
+  "labels": [
+   "uw"
+  ],
+  "mode": "one",
+  "file": "p75_2d0.wav",
+  "start_ms": 250,
+  "end_ms": 490,
+  "duration_ms": 251
+ },
+ "ɔ": {
+  "symbol": "ɔ",
+  "word": "dog",
+  "labels": [
+   "ao"
+  ],
+  "mode": "one",
+  "file": "p254.wav",
+  "start_ms": 180,
+  "end_ms": 440,
+  "duration_ms": 271
+ },
+ "ɔː": {
+  "symbol": "ɔː",
+  "word": "dog",
+  "labels": [
+   "ao"
+  ],
+  "mode": "one",
+  "file": "p254_2d0.wav",
+  "start_ms": 180,
+  "end_ms": 440,
+  "duration_ms": 271
+ },
+ "ə": {
+  "symbol": "ə",
+  "word": "about",
+  "labels": [
+   "ah"
+  ],
+  "mode": "first",
+  "file": "p259.wav",
+  "start_ms": 70,
+  "end_ms": 210,
+  "duration_ms": 151
+ },
+ "ɚ": {
+  "symbol": "ɚ",
+  "word": "water",
+  "labels": [
+   "er"
+  ],
+  "mode": "one",
+  "file": "p25a.wav",
+  "start_ms": 380,
+  "end_ms": 560,
+  "duration_ms": 191
+ },
+ "ɝ": {
+  "symbol": "ɝ",
+  "word": "bird",
+  "labels": [
+   "er"
+  ],
+  "mode": "one",
+  "file": "p25d.wav",
+  "start_ms": 160,
+  "end_ms": 450,
+  "duration_ms": 301
+ },
+ "ɜr": {
+  "symbol": "ɜr",
+  "word": "fur",
+  "labels": [
+   "er"
+  ],
+  "mode": "one",
+  "file": "p25c_72.wav",
+  "start_ms": 300,
+  "end_ms": 720,
+  "duration_ms": 431
+ },
+ "ər": {
+  "symbol": "ər",
+  "word": "water",
+  "labels": [
+   "er"
+  ],
+  "mode": "one",
+  "file": "p259_72.wav",
+  "start_ms": 380,
+  "end_ms": 560,
+  "duration_ms": 191
+ },
+ "eɪ": {
+  "symbol": "eɪ",
+  "word": "say",
+  "labels": [
+   "ey"
+  ],
+  "mode": "one",
+  "file": "p65_26a.wav",
+  "start_ms": 300,
+  "end_ms": 750,
+  "duration_ms": 461
+ },
+ "aɪ": {
+  "symbol": "aɪ",
+  "word": "my",
+  "labels": [
+   "ay"
+  ],
+  "mode": "one",
+  "file": "p61_26a.wav",
+  "start_ms": 20,
+  "end_ms": 610,
+  "duration_ms": 600
+ },
+ "aʊ": {
+  "symbol": "aʊ",
+  "word": "now",
+  "labels": [
+   "aw"
+  ],
+  "mode": "one",
+  "file": "p61_28a.wav",
+  "start_ms": 230,
+  "end_ms": 550,
+  "duration_ms": 331
+ },
+ "oʊ": {
+  "symbol": "oʊ",
+  "word": "go",
+  "labels": [
+   "ow"
+  ],
+  "mode": "one",
+  "file": "p6f_28a.wav",
+  "start_ms": 180,
+  "end_ms": 490,
+  "duration_ms": 321
+ },
+ "əʊ": {
+  "symbol": "əʊ",
+  "word": "go",
+  "labels": [
+   "ow"
+  ],
+  "mode": "one",
+  "file": "p259_28a.wav",
+  "start_ms": 180,
+  "end_ms": 490,
+  "duration_ms": 321
+ },
+ "ɔɪ": {
+  "symbol": "ɔɪ",
+  "word": "boy",
+  "labels": [
+   "oy"
+  ],
+  "mode": "one",
+  "file": "p254_26a.wav",
+  "start_ms": 170,
+  "end_ms": 500,
+  "duration_ms": 341
+ },
+ "ɑr": {
+  "symbol": "ɑr",
+  "word": "car",
+  "labels": [
+   "aa",
+   "r"
+  ],
+  "mode": "span",
+  "file": "p251_72.wav",
+  "start_ms": 200,
+  "end_ms": 580,
+  "duration_ms": 391
+ },
+ "ɔr": {
+  "symbol": "ɔr",
+  "word": "for",
+  "labels": [
+   "ao",
+   "r"
+  ],
+  "mode": "span",
+  "file": "p254_72.wav",
+  "start_ms": 250,
+  "end_ms": 740,
+  "duration_ms": 501
+ },
+ "ɪr": {
+  "symbol": "ɪr",
+  "word": "here",
+  "labels": [
+   "ih",
+   "r"
+  ],
+  "mode": "span",
+  "file": "p26a_72.wav",
+  "start_ms": 190,
+  "end_ms": 620,
+  "duration_ms": 441
+ },
+ "ɛr": {
+  "symbol": "ɛr",
+  "word": "air",
+  "labels": [
+   "eh",
+   "r"
+  ],
+  "mode": "span",
+  "file": "p25b_72.wav",
+  "start_ms": 50,
+  "end_ms": 660,
+  "duration_ms": 600
+ },
+ "ʊr": {
+  "symbol": "ʊr",
+  "word": "tour",
+  "labels": [
+   "uh",
+   "r"
+  ],
+  "mode": "span",
+  "file": "p28a_72.wav",
+  "start_ms": 180,
+  "end_ms": 530,
+  "duration_ms": 361
+ },
+ "ɪə": {
+  "symbol": "ɪə",
+  "word": "here",
+  "labels": [
+   "ih",
+   "r"
+  ],
+  "mode": "span",
+  "file": "p26a_259.wav",
+  "start_ms": 190,
+  "end_ms": 620,
+  "duration_ms": 441
+ },
+ "eə": {
+  "symbol": "eə",
+  "word": "air",
+  "labels": [
+   "eh",
+   "r"
+  ],
+  "mode": "span",
+  "file": "p65_259.wav",
+  "start_ms": 50,
+  "end_ms": 660,
+  "duration_ms": 600
+ },
+ "ʊə": {
+  "symbol": "ʊə",
+  "word": "tour",
+  "labels": [
+   "uh",
+   "r"
+  ],
+  "mode": "span",
+  "file": "p28a_259.wav",
+  "start_ms": 180,
+  "end_ms": 530,
+  "duration_ms": 361
+ }
+}

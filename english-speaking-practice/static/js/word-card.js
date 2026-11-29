@@ -622,6 +622,23 @@
     clearNaturalTimers();
     setLoop(false);
     setStatus("正在自然拼读…", "loading");
+    // Prefer one continuous utterance. It keeps every phoneme and syllable
+    // blend in the same voice and avoids a collage of separate clips.
+    try {
+      const payload = await postJson(card.natural_phonics_url);
+      if (run !== naturalRunId || activeCard !== card) {
+        return;
+      }
+      wordElement.classList.add("is-playing");
+      await playAudioAndWait(payload.audio_url, payload.duration_ms);
+      wordElement.classList.remove("is-playing");
+      if (run === naturalRunId) {
+        setStatus("");
+      }
+      return;
+    } catch (error) {
+      // Fall through to the clip-by-clip sequence below.
+    }
     try {
       const phonemeUrls = Array.isArray(card.phoneme_audio_urls)
         ? card.phoneme_audio_urls
@@ -661,7 +678,7 @@
           phonemePayloads[index].duration_ms,
         );
         activeTiles.forEach((tile) => tile.classList.remove("is-playing"));
-        await new Promise((resolve) => window.setTimeout(resolve, 60));
+        await new Promise((resolve) => window.setTimeout(resolve, 30));
       };
       const playSyllableOnce = async (index) => {
         if (!syllablePayloads[index]) {
@@ -678,7 +695,7 @@
         if (chip) {
           chip.classList.remove("is-playing");
         }
-        await new Promise((resolve) => window.setTimeout(resolve, 90));
+        await new Promise((resolve) => window.setTimeout(resolve, 60));
       };
 
       // 1) Whole word first.
@@ -710,7 +727,7 @@
           // already covers it, so avoid saying the word twice.
           if (groups.length > 1) {
             await playSyllableOnce(groupIndex);
-            await new Promise((resolve) => window.setTimeout(resolve, 80));
+            await new Promise((resolve) => window.setTimeout(resolve, 50));
           }
         }
       } else {
@@ -759,6 +776,21 @@
     setLoop(false);
     setStatus("正在音节拼读…", "loading");
     try {
+      const payload = await postJson(card.syllable_sequence_url);
+      if (run !== naturalRunId || activeCard !== card) {
+        return;
+      }
+      wordElement.classList.add("is-playing");
+      await playAudioAndWait(payload.audio_url, payload.duration_ms);
+      wordElement.classList.remove("is-playing");
+      if (run === naturalRunId) {
+        setStatus("");
+      }
+      return;
+    } catch (error) {
+      // Fall through to the syllable-by-syllable sequence below.
+    }
+    try {
       const syllableUrls = Array.isArray(card.syllable_audio_urls)
         ? card.syllable_audio_urls
         : [];
@@ -803,7 +835,7 @@
         if (chip) {
           chip.classList.remove("is-playing");
         }
-        await new Promise((resolve) => window.setTimeout(resolve, 90));
+        await new Promise((resolve) => window.setTimeout(resolve, 60));
       }
       if (run !== naturalRunId || activeCard !== card) {
         return;

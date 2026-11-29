@@ -44,7 +44,6 @@ from services.ocr import (
     validate_ocr_image,
 )
 from services.phonics import (
-    _HUMAN_BASE,
     _HUMAN_BY_ACCENT,
     _HUMAN_COMPOSITE,
     _human_file,
@@ -199,36 +198,30 @@ class PronunciationServiceTests(TestCase):
             phonics_for_word("water", "uk")
         )
         self.assertTrue(wav.startswith(b"RIFF"))
-        self.assertEqual(voice, "fixed-phonics-ipa")
+        self.assertEqual(voice, "fixed-word-ipa")
         self.assertGreater(duration_ms, 0)
         self.assertGreater(len(wav), 1000)
 
-    def test_diphthongs_use_one_complete_recording(self):
+    def test_diphthongs_use_one_complete_word_recording(self):
         for phoneme in ("eɪ", "aɪ", "aʊ", "oʊ"):
             self.assertNotIn(phoneme, _HUMAN_COMPOSITE)
-            self.assertIn("diphthong-", _HUMAN_BASE[phoneme])
+            self.assertIn("words/us/", _HUMAN_BY_ACCENT["us"][phoneme])
             wav, voice, duration_ms = generate_single_phoneme_audio(phoneme)
             self.assertTrue(wav.startswith(b"RIFF"))
-            self.assertEqual(voice, "fixed-phonics-ipa")
-            self.assertGreater(duration_ms, 300)
+            self.assertEqual(voice, "fixed-word-ipa")
+            self.assertGreater(duration_ms, 250)
 
-    def test_fixed_library_uses_cc0_consonants_and_accent_vowels(self):
-        for filename in _HUMAN_BASE.values():
-            self.assertTrue(
-                filename.startswith("ols/")
-                or filename.startswith("diphthong-"),
-                filename,
-            )
-        self.assertEqual(_human_file("f", "us"), "ols/f.wav")
-        self.assertEqual(_human_file("æ", "us"), "fixed/us/ae.wav")
-        self.assertEqual(_human_file("æ", "uk"), "fixed/uk/ae.wav")
-        self.assertTrue(
-            all(
-                value.startswith("fixed/")
-                for table in _HUMAN_BY_ACCENT.values()
-                for value in table.values()
-            )
-        )
+    def test_fixed_library_uses_one_azure_voice(self):
+        for table in _HUMAN_BY_ACCENT.values():
+            for filename in table.values():
+                self.assertTrue(
+                    filename.startswith("fixed/")
+                    or filename.startswith("words/"),
+                    filename,
+                )
+        self.assertEqual(_human_file("f", "us"), "fixed/us/f.wav")
+        self.assertIn("words/us/", _human_file("æ", "us") or "")
+        self.assertIn("words/uk/", _human_file("æ", "uk") or "")
         us = generate_single_phoneme_audio("i", "us")[0]
         uk = generate_single_phoneme_audio("i", "uk")[0]
         self.assertNotEqual(us, uk)
@@ -3012,7 +3005,7 @@ class PhonicsAudioTests(AudioTestBase):
             self.assertTrue(first.json()["ok"])
             render = WordTtsRender.objects.get(owner=self.owner)
             self.assertEqual(render.provider, "human_phonemes")
-            self.assertEqual(render.voice, "fixed-phonics-ipa")
+            self.assertEqual(render.voice, "fixed-word-ipa")
             self.assertEqual(
                 render.audio.purpose,
                 AudioAsset.Purpose.WORD_TTS,
@@ -3643,6 +3636,62 @@ class WordCardTests(AudioTestBase):
         token.save(update_fields=["ipa_uk"])
         response = self.client.post(reverse("word_card", args=[token.id]))
         self.assertEqual(response.json()["ipa"], "ˈtæbi")
+
+    def test_word_card_groups_digraphs_and_r_controlled_vowels(self):
+        cases = {
+            "fur": [("f", "f"), ("ur", "ɜr")],
+            "curly": [
+                ("c", "k"),
+                ("ur", "ɜr"),
+                ("l", "l"),
+                ("y", "i"),
+            ],
+            "yellow": [
+                ("y", "j"),
+                ("e", "ɛ"),
+                ("ll", "l"),
+                ("ow", "oʊ"),
+            ],
+            "doesn't": [
+                ("d", "d"),
+                ("o", "ʌ"),
+                ("es", "z"),
+                ("n", "n"),
+                ("'t", "t"),
+            ],
+            "named": [
+                ("n", "n"),
+                ("a-e", "eɪ"),
+                ("m", "m"),
+                ("d", "d"),
+            ],
+        }
+        for word, expected in cases.items():
+            _diary, sentence = self.make_sentence(text=word)
+            token = sentence.tokens.get()
+            response = self.client.post(
+                reverse("word_card", args=[token.id])
+            )
+            self.assertEqual(response.status_code, 200, word)
+            cards = response.json()["letter_cards"]
+            self.assertEqual(
+                [(card["letter"], card["phoneme"]) for card in cards],
+                expected,
+                word,
+            )
+
+    def test_word_card_groups_british_r_controlled_vowels(self):
+        self.owner.accent = User.Accent.UK
+        self.owner.save(update_fields=["accent"])
+        _diary, sentence = self.make_sentence(text="curly")
+        token = sentence.tokens.get(surface="curly")
+        response = self.client.post(reverse("word_card", args=[token.id]))
+        self.assertEqual(response.status_code, 200)
+        cards = response.json()["letter_cards"]
+        self.assertEqual(
+            [(card["letter"], card["phoneme"]) for card in cards],
+            [("c", "k"), ("ur", "ɜː"), ("l", "l"), ("y", "i")],
+        )
 
     def test_word_card_returns_phonics_cards_for_tabby(self):
         _diary, sentence = self.make_sentence(text="tabby")

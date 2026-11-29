@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from array import array
 import io
+import json
 from functools import lru_cache
 from pathlib import Path
 import wave
@@ -138,7 +139,7 @@ _HUMAN_CLIP_MS = {
     "ɛə": 500,
     "ʊə": 500,
 }
-HUMAN_VOICE = "fixed-phonics-ipa"
+HUMAN_VOICE = "fixed-word-ipa"
 
 
 def syllables_for_word(display_word: str) -> tuple[str, ...]:
@@ -220,6 +221,419 @@ def phonics_syllables(display_word: str) -> tuple[str, ...]:
     return tuple(part for part in parts if part)
 
 
+
+@dataclass(frozen=True)
+class LetterGroup:
+    """A spelling unit such as ``ur``, ``ll``, ``ow`` or ``a-e``."""
+
+    letters: str
+    kind: str
+    positions: tuple[int, ...]
+
+
+_CONSONANT_GRAPHEMES = (
+    "tch",
+    "dge",
+    "sch",
+    "sh",
+    "ch",
+    "th",
+    "ph",
+    "wh",
+    "ck",
+    "ng",
+    "qu",
+    "kn",
+    "wr",
+    "mb",
+    "gn",
+    "gh",
+)
+_VOWEL_GRAPHEMES = (
+    "ough",
+    "augh",
+    "eigh",
+    "igh",
+    "air",
+    "ear",
+    "eer",
+    "ure",
+    "ore",
+    "our",
+    "oor",
+    "are",
+    "ere",
+    "ire",
+    "ai",
+    "ay",
+    "ee",
+    "ea",
+    "oa",
+    "oe",
+    "oo",
+    "ou",
+    "ow",
+    "oi",
+    "oy",
+    "au",
+    "aw",
+    "ew",
+    "ie",
+    "ei",
+    "ue",
+    "ui",
+)
+_R_CONTROLLED = ("ar", "er", "ir", "or", "ur", "yr")
+_DOUBLE_CONSONANTS = (
+    "bb",
+    "cc",
+    "dd",
+    "ff",
+    "gg",
+    "ll",
+    "mm",
+    "nn",
+    "pp",
+    "rr",
+    "ss",
+    "tt",
+    "zz",
+)
+_SPECIAL_LETTER_GROUPS = {
+    "does": (("d", "consonant"), ("o", "vowel"), ("es", "consonant")),
+    "doesn't": (
+        ("d", "consonant"),
+        ("o", "vowel"),
+        ("es", "consonant"),
+        ("n", "consonant"),
+        ("'t", "consonant"),
+    ),
+}
+_VOWEL_PHONEME_INITIALS = set("aeiouæɑɒɔəɛɜɪʊʌɐɚɝ")
+_RHOTIC_SINGLE = {
+    "ɜr",
+    "ɝ",
+    "ɜː",
+    "ɑr",
+    "ɔr",
+    "ər",
+    "ɪr",
+    "ɛr",
+    "ʊr",
+    "ɑː",
+    "ɔː",
+    "ɝː",
+}
+
+
+def _is_vowel_phoneme(phoneme: str) -> bool:
+    return bool(phoneme) and phoneme[0] in _VOWEL_PHONEME_INITIALS
+
+
+def _is_vowel_letter(letter: str) -> bool:
+    return letter.lower() in "aeiou"
+
+
+def _y_is_vowel(word: str, index: int) -> bool:
+    if index == 0:
+        return False
+    if index + 1 >= len(word):
+        return True
+    return word[index + 1].lower() not in "aeiou"
+
+
+def letter_groups_for_word(word: str) -> tuple[LetterGroup, ...]:
+    """Split a spelling into learner-facing graphemes.
+
+    The cards need units such as ``ur`` (fur/curly), ``ll`` + ``ow``
+    (yellow), ``es`` (doesn't) and ``a-e`` (named), not one card per letter.
+    """
+    cleaned = (word or "").strip()
+    if not cleaned:
+        return ()
+    lower = cleaned.lower().replace("’", "'")
+    special = _SPECIAL_LETTER_GROUPS.get(lower)
+    if special:
+        groups: list[LetterGroup] = []
+        cursor = 0
+        for letters, kind in special:
+            groups.append(
+                LetterGroup(
+                    letters=cleaned[cursor : cursor + len(letters)],
+                    kind=kind,
+                    positions=tuple(range(cursor, cursor + len(letters))),
+                )
+            )
+            cursor += len(letters)
+        return tuple(groups)
+
+    groups = []
+    index = 0
+    consumed: set[int] = set()
+    while index < len(cleaned):
+        if index in consumed:
+            index += 1
+            continue
+        letter = cleaned[index]
+        low = letter.lower()
+        if low in {"'", "’"}:
+            matched = False
+            for suffix in ("'t", "'s", "'re", "'ve", "'ll", "'d", "'m"):
+                if lower.startswith(suffix, index):
+                    groups.append(
+                        LetterGroup(
+                            letters=cleaned[index : index + len(suffix)],
+                            kind="consonant",
+                            positions=tuple(
+                                range(index, index + len(suffix))
+                            ),
+                        )
+                    )
+                    index += len(suffix)
+                    matched = True
+                    break
+            if matched:
+                continue
+            index += 1
+            continue
+
+        # Magic e: vowel + single consonant + e at the end or before d/s.
+        if (
+            low in "aiou"
+            and index + 2 < len(cleaned)
+            and cleaned[index + 1].lower() not in "aeiou"
+            and cleaned[index + 2].lower() == "e"
+        ):
+            after = index + 3
+            if after == len(cleaned) or (
+                after == len(cleaned) - 1
+                and cleaned[after].lower() in "ds"
+            ):
+                groups.append(
+                    LetterGroup(
+                        letters=f"{cleaned[index]}-e",
+                        kind="magic",
+                        positions=(index, index + 2),
+                    )
+                )
+                consumed.add(index + 2)
+                index += 1
+                continue
+
+        matched = False
+        for pattern in _CONSONANT_GRAPHEMES:
+            if not lower.startswith(pattern, index):
+                continue
+            if pattern in {"kn", "wr"} and index != 0:
+                continue
+            if pattern in {"mb", "gn"} and index + len(pattern) != len(lower):
+                continue
+            groups.append(
+                LetterGroup(
+                    letters=cleaned[index : index + len(pattern)],
+                    kind="silent" if pattern == "gh" else "consonant",
+                    positions=tuple(range(index, index + len(pattern))),
+                )
+            )
+            index += len(pattern)
+            matched = True
+            break
+        if matched:
+            continue
+
+        for pattern in _VOWEL_GRAPHEMES:
+            if lower.startswith(pattern, index):
+                groups.append(
+                    LetterGroup(
+                        letters=cleaned[index : index + len(pattern)],
+                        kind="vowel",
+                        positions=tuple(range(index, index + len(pattern))),
+                    )
+                )
+                index += len(pattern)
+                matched = True
+                break
+        if matched:
+            continue
+
+        for pattern in _R_CONTROLLED:
+            if not lower.startswith(pattern, index):
+                continue
+            after = index + 2
+            if after < len(lower):
+                following = lower[after]
+                if following == "r" or following in "aeiou":
+                    continue
+            groups.append(
+                LetterGroup(
+                    letters=cleaned[index : index + 2],
+                    kind="rcontrolled",
+                    positions=(index, index + 1),
+                )
+            )
+            index += 2
+            matched = True
+            break
+        if matched:
+            continue
+
+        for pattern in _DOUBLE_CONSONANTS:
+            if lower.startswith(pattern, index):
+                groups.append(
+                    LetterGroup(
+                        letters=cleaned[index : index + 2],
+                        kind="consonant",
+                        positions=(index, index + 1),
+                    )
+                )
+                index += 2
+                matched = True
+                break
+        if matched:
+            continue
+
+        if low == "e" and index == len(cleaned) - 1:
+            kind = "silent"
+        elif low == "y":
+            kind = "consonant" if _y_is_vowel(cleaned, index) is False else "vowel"
+        elif low in "aeiou":
+            kind = "vowel"
+        else:
+            kind = "consonant"
+        groups.append(
+            LetterGroup(
+                letters=letter,
+                kind=kind,
+                positions=(index,),
+            )
+        )
+        index += 1
+    return tuple(groups)
+
+
+def letter_cards_for_word(
+    word: str,
+    phonemes: tuple[str, ...],
+) -> tuple[dict, ...]:
+    """Align grapheme groups to the word's phoneme sequence."""
+    cards: list[dict] = []
+    index = 0
+    for group in letter_groups_for_word(word):
+        letters = group.letters
+        phoneme = ""
+        phoneme_index: int | None = None
+        if group.kind == "silent" or index >= len(phonemes):
+            cards.append(
+                {
+                    "letter": letters,
+                    "phoneme": "",
+                    "phoneme_index": None,
+                }
+            )
+            continue
+
+        take = 1
+        current = phonemes[index]
+        if group.kind == "consonant":
+            # A consonant before an inserted schwa is still that consonant:
+            # doesn't -> n (the /ə/ is not written) and little -> l.
+            if current == "ə":
+                index += 1
+                if index >= len(phonemes):
+                    cards.append(
+                        {
+                            "letter": letters,
+                            "phoneme": "",
+                            "phoneme_index": None,
+                        }
+                    )
+                    continue
+                current = phonemes[index]
+            if _is_vowel_phoneme(current):
+                cards.append(
+                    {
+                        "letter": letters,
+                        "phoneme": "",
+                        "phoneme_index": None,
+                    }
+                )
+                continue
+            if letters.lower() == "x":
+                if (
+                    index + 1 < len(phonemes)
+                    and current == "k"
+                    and phonemes[index + 1] == "s"
+                ):
+                    phoneme = "ks"
+                    take = 2
+                else:
+                    phoneme = current
+            elif letters.lower() == "qu":
+                if (
+                    index + 1 < len(phonemes)
+                    and current == "k"
+                    and phonemes[index + 1] == "w"
+                ):
+                    phoneme = "kw"
+                    take = 2
+                else:
+                    phoneme = current
+            else:
+                phoneme = current
+        elif group.kind == "rcontrolled":
+            if not _is_vowel_phoneme(current):
+                cards.append(
+                    {
+                        "letter": letters,
+                        "phoneme": "",
+                        "phoneme_index": None,
+                    }
+                )
+                continue
+            if (
+                index + 1 < len(phonemes)
+                and phonemes[index + 1] == "r"
+                and current not in _RHOTIC_SINGLE
+            ):
+                phoneme = current + "r"
+                take = 2
+            else:
+                phoneme = current
+        elif group.kind == "magic":
+            if not _is_vowel_phoneme(current):
+                cards.append(
+                    {
+                        "letter": letters,
+                        "phoneme": "",
+                        "phoneme_index": None,
+                    }
+                )
+                continue
+            phoneme = current
+        else:  # vowel
+            if not _is_vowel_phoneme(current):
+                cards.append(
+                    {
+                        "letter": letters,
+                        "phoneme": "",
+                        "phoneme_index": None,
+                    }
+                )
+                continue
+            phoneme = current
+
+        phoneme_index = index
+        cards.append(
+            {
+                "letter": letters,
+                "phoneme": phoneme,
+                "phoneme_index": phoneme_index,
+            }
+        )
+        index += take
+    return tuple(cards)
+
+
 def phonics_for_word(display_word: str, accent: str = "us") -> PhonicsData:
     normalized = normalize_word(display_word)
     ipa = ipa_for_word(normalized, accent) or ""
@@ -243,113 +657,89 @@ def syllable_audio_text(data: PhonicsData) -> str:
     return ". ".join(part for part in parts if part) + "."
 
 
-# Consonants come from Open Letter Sounds (CC0, purpose-built phonics
-# recordings).  Vowels and the remaining consonants are fixed WAVs generated
-# once from Azure's IPA engine and stored under ``fixed/<accent>``.  Diphthongs
-# stay as single human recordings; only centering/rhotic tokens are composed.
-_HUMAN_BASE = {
-    "p": "ols/p.wav",
-    "b": "ols/b.wav",
-    "t": "ols/t.wav",
-    "d": "ols/d.wav",
-    "k": "ols/k.wav",
-    "g": "ols/g.wav",
-    "ɡ": "ols/g.wav",
-    "f": "ols/f.wav",
-    "v": "ols/v.wav",
-    "s": "ols/s.wav",
-    "z": "ols/z.wav",
-    "h": "ols/h.wav",
-    "m": "ols/m.wav",
-    "n": "ols/n.wav",
-    "l": "ols/l.wav",
-    "ɫ": "ols/l.wav",
-    "r": "ols/r.wav",
-    "ɹ": "ols/r.wav",
-    "ɾ": "ols/d.wav",
-    "w": "ols/w.wav",
-    "j": "ols/y.wav",
-    "dʒ": "ols/j.wav",
-    "eɪ": "diphthong-eɪ.wav",
-    "aɪ": "diphthong-aɪ.wav",
-    "aʊ": "diphthong-aʊ.wav",
-    "oʊ": "diphthong-oʊ.wav",
-    "əʊ": "diphthong-əʊ.wav",
-    "ɔɪ": "diphthong-ɔɪ.wav",
+# The single-phoneme library is cut from the same Azure voice used for words
+# and sentences, so blending does not switch speakers.  Consonants/fricatives
+# that Azure can pronounce cleanly in isolation are fixed ``fixed/<accent>``
+# WAVs; vowels, diphthongs, rhotics, stops and affricates are cut from a
+# carrier word by ``scripts/build_word_phonemes.py``.  No human/other voice is
+# mixed into the letter cards.
+_FIXED_FILES = {
+    "f": "f.wav",
+    "v": "v.wav",
+    "s": "s.wav",
+    "z": "z.wav",
+    "h": "h.wav",
+    "m": "m.wav",
+    "n": "n.wav",
+    "l": "l.wav",
+    "r": "r.wav",
+    "w": "w.wav",
+    "j": "j.wav",
+    "θ": "theta.wav",
+    "ð": "eth.wav",
+    "ʃ": "esh.wav",
+    "ʒ": "ezh.wav",
+    "ŋ": "eng.wav",
 }
+
+
+def _word_files(accent: str) -> dict[str, str]:
+    path = _PHONEME_DIR / "words" / accent / "sources.json"
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+    files: dict[str, str] = {}
+    for symbol, entry in data.items():
+        filename = entry.get("file") if isinstance(entry, dict) else None
+        if filename:
+            files[symbol] = f"words/{accent}/{filename}"
+    return files
+
+
+def _accent_table(accent: str) -> dict[str, str]:
+    table = {
+        symbol: f"fixed/{accent}/{filename}"
+        for symbol, filename in _FIXED_FILES.items()
+    }
+    table.update(_word_files(accent))
+    return table
+
+
 _HUMAN_BY_ACCENT = {
-    "us": {
-        "æ": "fixed/us/ae.wav",
-        "e": "fixed/us/epsilon.wav",
-        "ɛ": "fixed/us/epsilon.wav",
-        "ɪ": "fixed/us/small-i.wav",
-        "i": "fixed/us/i.wav",
-        "iː": "fixed/us/i-long.wav",
-        "ɑ": "fixed/us/alpha.wav",
-        "ɑː": "fixed/us/alpha.wav",
-        "ɒ": "fixed/us/alpha.wav",
-        "ʌ": "fixed/us/wedge.wav",
-        "ʊ": "fixed/us/upsilon.wav",
-        "u": "fixed/us/u.wav",
-        "uː": "fixed/us/u-long.wav",
-        "ɔ": "fixed/us/open-o.wav",
-        "ɔː": "fixed/us/open-o-long.wav",
-        "ə": "fixed/us/schwa.wav",
-        "ɚ": "fixed/us/schwa-r.wav",
-        "ɝ": "fixed/us/er.wav",
-        "ɝː": "fixed/us/er.wav",
-        "ɜː": "fixed/us/er.wav",
-        "θ": "fixed/us/theta.wav",
-        "ð": "fixed/us/eth.wav",
-        "ʃ": "fixed/us/esh.wav",
-        "ʒ": "fixed/us/ezh.wav",
-        "ŋ": "fixed/us/eng.wav",
-        "tʃ": "fixed/us/t-esh.wav",
-    },
-    "uk": {
-        "æ": "fixed/uk/ae.wav",
-        "e": "fixed/uk/e.wav",
-        "ɛ": "fixed/uk/e.wav",
-        "ɪ": "fixed/uk/small-i.wav",
-        "i": "fixed/uk/i.wav",
-        "iː": "fixed/uk/i-long.wav",
-        "ɑ": "fixed/uk/alpha-long.wav",
-        "ɑː": "fixed/uk/alpha-long.wav",
-        "ʌ": "fixed/uk/wedge.wav",
-        "ʊ": "fixed/uk/upsilon.wav",
-        "u": "fixed/uk/u.wav",
-        "uː": "fixed/uk/u-long.wav",
-        "ɔ": "fixed/uk/open-o-long.wav",
-        "ɔː": "fixed/uk/open-o-long.wav",
-        "ɒ": "fixed/uk/turned-alpha.wav",
-        "ə": "fixed/uk/schwa.wav",
-        "ɜː": "fixed/uk/open-mid-central.wav",
-        "θ": "fixed/uk/theta.wav",
-        "ð": "fixed/uk/eth.wav",
-        "ʃ": "fixed/uk/esh.wav",
-        "ʒ": "fixed/uk/ezh.wav",
-        "ŋ": "fixed/uk/eng.wav",
-        "tʃ": "fixed/uk/t-esh.wav",
-    },
+    "us": _accent_table("us"),
+    "uk": _accent_table("uk"),
 }
-_HUMAN_COMPOSITE = {
-    "ɪə": ("ɪ", "ə"),
-    "eə": ("e", "ə"),
-    "ɛə": ("e", "ə"),
-    "ʊə": ("ʊ", "ə"),
-    "ɑr": ("ɑː", "r"),
-    "ɔr": ("ɔː", "r"),
-    "ɜr": ("ɜː", "r"),
-    "ər": ("ə", "r"),
-    "ɪr": ("ɪ", "r"),
-    "ɛr": ("e", "r"),
-    "ʊr": ("ʊ", "r"),
-}
+for _table in _HUMAN_BY_ACCENT.values():
+    if "g" in _table:
+        _table["ɡ"] = _table["g"]
+    if "r" in _table:
+        _table["ɹ"] = _table["r"]
+    if "l" in _table:
+        _table["ɫ"] = _table["l"]
+    if "d" in _table:
+        _table["ɾ"] = _table["d"]
+    if "ɑ" in _table:
+        _table.setdefault("ɒ", _table["ɑ"])
+    if "ɑː" in _table:
+        _table.setdefault("ɑ", _table["ɑː"])
+    if "ɔː" in _table:
+        _table.setdefault("ɔ", _table["ɔː"])
+    if "ɜː" in _table:
+        _table.setdefault("ɝ", _table["ɜː"])
+    if "ɝ" in _table:
+        _table.setdefault("ɝː", _table["ɝ"])
+        _table.setdefault("ɜː", _table["ɝ"])
+    if "ɚ" in _table:
+        _table.setdefault("ər", _table["ɚ"])
+    if "əʊ" in _table:
+        _table.setdefault("oʊ", _table["əʊ"])
+_HUMAN_COMPOSITE: dict[str, tuple[str, str]] = {}
 
 
 def _human_file(phoneme: str, accent: str) -> str | None:
-    if phoneme in _HUMAN_BASE:
-        return _HUMAN_BASE[phoneme]
     table = _HUMAN_BY_ACCENT.get(accent) or _HUMAN_BY_ACCENT["us"]
     return table.get(phoneme)
 
@@ -377,27 +767,9 @@ def _load_human_samples(filename: str) -> tuple[array, int]:
             rate = audio.getframerate()
     except (wave.Error, EOFError) as exc:
         raise PhonicsError("真人音素录音读取失败。") from exc
-    return _trim_human_silence(samples, rate), rate
-
-
-def _trim_human_silence(samples: array, rate: int) -> array:
-    """Remove dead air while keeping a short, natural onset and release."""
-    if not samples:
-        return samples
-    peak = max(abs(sample) for sample in samples) or 1
-    window = max(1, int(rate * 0.005))
-    threshold = peak * 0.02
-    active: list[int] = []
-    for index in range(0, len(samples) - window + 1, window):
-        chunk = samples[index : index + window]
-        rms = (sum(sample * sample for sample in chunk) / len(chunk)) ** 0.5
-        if rms > threshold:
-            active.append(index)
-    if not active:
-        return samples
-    start = max(0, active[0] - int(rate * 0.010))
-    end = min(len(samples), active[-1] + window + int(rate * 0.015))
-    return array("h", samples[start:end])
+    # Fixed files are already trimmed by the build scripts; trimming again
+    # would cut quiet consonant releases (especially UK /d/ and /b/).
+    return samples, rate
 
 
 def _cap_samples(
