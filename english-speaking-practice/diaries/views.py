@@ -815,6 +815,7 @@ def edit_sentence_ipa(request, sentence_id):
             "rows": rows,
             "accent": accent,
             "accent_label": accent_label(accent),
+            "transcription_label": transcription_label(accent),
         },
     )
 

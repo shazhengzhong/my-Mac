@@ -2,11 +2,11 @@
 {% block title %}校对音标 · 英语口语练习{% endblock %}
 {% block content %}
   <section class="card">
-    <p class="eyebrow">单词级{{ accent_label }} IPA</p>
+    <p class="eyebrow">单词级 {{ transcription_label }} 音标</p>
     <h1>校对音标</h1>
     <p class="english-sentence" lang="en">{{ sentence.text }}</p>
     <p class="muted">
-      当前校对：<strong>{{ accent_label }}音</strong>。输入时不带两侧斜杠也可以；留空会标记为“未收录”。
+      当前校对：<strong>{{ transcription_label }}</strong>。按 KK/DJ 符号输入，不带两侧斜杠也可以；留空会标记为“未收录”。
       这些修改只影响当前账号的这句话。
     </p>
 
