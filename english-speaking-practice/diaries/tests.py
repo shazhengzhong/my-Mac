@@ -158,6 +158,7 @@ class PronunciationServiceTests(TestCase):
         self.assertEqual(ipa_for_word("named"), "neɪmd")
         self.assertEqual(ipa_for_word("named", "uk"), "neɪmd")
         self.assertEqual(ipa_for_word("family", "uk"), "ˈfæməli")
+        self.assertEqual(ipa_for_word("tabby", "uk"), "ˈtæbi")
         self.assertIsNone(ipa_for_word("shazhengzhong", "uk"))
         self.assertEqual(accent_label("uk"), "英式")
         self.assertEqual(accent_label("us"), "美式")
@@ -3596,6 +3597,21 @@ class WordCardTests(AudioTestBase):
         self.assertIsNotNone(cards[-2]["phoneme_index"])
         self.assertEqual((cards[-1]["letter"], cards[-1]["phoneme"]), ("e", ""))
         self.assertIsNone(cards[-1]["phoneme_index"])
+
+    def test_word_card_uses_british_tabby_fallback(self):
+        self.owner.accent = User.Accent.UK
+        self.owner.save(update_fields=["accent"])
+        _diary, sentence = self.make_sentence(text="tabby")
+        token = sentence.tokens.get(surface="tabby")
+        response = self.client.post(reverse("word_card", args=[token.id]))
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["ipa"], "ˈtæbi")
+        self.assertEqual(
+            [item["ipa"] for item in payload["phonetic_syllables"]],
+            ["ˈtæ", "bi"],
+        )
+        self.assertEqual(payload["syllables"], ["ta", "bby"])
 
     def test_word_card_returns_phonics_cards_for_tabby(self):
         _diary, sentence = self.make_sentence(text="tabby")

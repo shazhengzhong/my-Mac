@@ -24,6 +24,11 @@ _MOBY_PATH = (
 
 _WORD_RE = re.compile(r"[A-Za-z]+(?:['’][A-Za-z]+)*")
 MAX_IPA_LENGTH = 120
+# A few common words are absent from Britfone.  Only add pronunciations here
+# when the British form is unambiguous; otherwise leave the word to fallback.
+_UK_MANUAL_IPA = {
+    "tabby": "ˈtæbi",
+}
 ACCENT_LABELS = {"us": "美式", "uk": "英式"}
 _IPA_VOWELS = set("aeiouæɑɒɔəɜɪʊʌɐɚ")
 
@@ -419,6 +424,8 @@ def ipa_for_word(normalized_word: str, accent: str = "us") -> str | None:
         return None
     if accent == "uk":
         variants = _britfone().get(normalized_word, ())
+        if not variants and normalized_word in _UK_MANUAL_IPA:
+            variants = (_UK_MANUAL_IPA[normalized_word],)
         if not variants:
             return None
         us_syllables = phonetic_syllables_for_word(normalized_word, "us")
