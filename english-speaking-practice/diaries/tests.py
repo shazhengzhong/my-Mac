@@ -219,9 +219,9 @@ class PronunciationServiceTests(TestCase):
                     or filename.startswith("words/"),
                     filename,
                 )
-        self.assertEqual(_human_file("f", "us"), "fixed/us/f.wav")
-        self.assertEqual(_human_file("æ", "us"), "fixed/us/ae.wav")
-        self.assertEqual(_human_file("æ", "uk"), "fixed/uk/ae.wav")
+        self.assertEqual(_human_file("f", "us"), "long/fixed/us/f.wav")
+        self.assertEqual(_human_file("æ", "us"), "long/fixed/us/ae.wav")
+        self.assertEqual(_human_file("æ", "uk"), "long/fixed/uk/ae.wav")
         self.assertIn("words/us/", _human_file("eɪ", "us") or "")
         self.assertIn("words/uk/", _human_file("eɪ", "uk") or "")
         us = generate_single_phoneme_audio("i", "us")[0]

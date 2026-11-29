@@ -1868,7 +1868,7 @@ def _human_single_phoneme_payload(
         speed="word",
         rate=0,
         text=f"{accent}|{phoneme}",
-        context=f"{accent}|human-phoneme:v3",
+        context=f"{accent}|human-phoneme:v4",
     )
     existing = (
         WordTtsRender.objects.filter(

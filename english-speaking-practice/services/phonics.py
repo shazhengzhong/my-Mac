@@ -75,70 +75,8 @@ _STRESS_MARKS = set("ˈˌ")
 _PHONEME_DIR = Path(__file__).resolve().parent / "data" / "phonemes"
 _HUMAN_GAP_MS = 80
 _HUMAN_CROSSFADE_MS = 35
-_HUMAN_DEFAULT_CLIP_MS = 300
-# Isolated phonemes need tight clipping.  Stops keep only the release so a
-# letter card says /p/, not "puh"; affricates keep their short fricative
-# release; vowels and diphthongs keep enough length to stay identifiable.
-_HUMAN_CLIP_MS = {
-    "p": 260,
-    "t": 260,
-    "k": 260,
-    "b": 260,
-    "d": 260,
-    "g": 260,
-    "ɡ": 260,
-    "tʃ": 220,
-    "dʒ": 260,
-    "f": 320,
-    "v": 320,
-    "θ": 280,
-    "ð": 280,
-    "s": 320,
-    "z": 320,
-    "ʃ": 300,
-    "ʒ": 300,
-    "h": 200,
-    "m": 360,
-    "n": 360,
-    "ŋ": 320,
-    "l": 360,
-    "ɫ": 360,
-    "r": 320,
-    "ɹ": 320,
-    "ɾ": 260,
-    "w": 320,
-    "j": 320,
-    "i": 450,
-    "iː": 450,
-    "ɪ": 450,
-    "e": 450,
-    "ɛ": 450,
-    "æ": 450,
-    "ʌ": 450,
-    "ɑ": 450,
-    "ɑː": 450,
-    "ɒ": 450,
-    "ɔ": 450,
-    "ɔː": 450,
-    "ʊ": 450,
-    "u": 450,
-    "uː": 450,
-    "ɜː": 450,
-    "ɝ": 450,
-    "ɝː": 450,
-    "ə": 320,
-    "ɚ": 380,
-    "eɪ": 600,
-    "aɪ": 600,
-    "aʊ": 600,
-    "oʊ": 600,
-    "əʊ": 600,
-    "ɔɪ": 500,
-    "ɪə": 500,
-    "eə": 500,
-    "ɛə": 500,
-    "ʊə": 500,
-}
+_HUMAN_DEFAULT_CLIP_MS = 1000
+_HUMAN_CLIP_MS: dict[str, int] = {}
 HUMAN_VOICE = "fixed-word-ipa"
 
 
@@ -785,7 +723,13 @@ _HUMAN_COMPOSITE: dict[str, tuple[str, str]] = {}
 
 def _human_file(phoneme: str, accent: str) -> str | None:
     table = _HUMAN_BY_ACCENT.get(accent) or _HUMAN_BY_ACCENT["us"]
-    return table.get(phoneme)
+    filename = table.get(phoneme)
+    if not filename:
+        return None
+    long_filename = f"long/{filename}"
+    if (_PHONEME_DIR / long_filename).exists():
+        return long_filename
+    return filename
 
 
 @lru_cache(maxsize=128)

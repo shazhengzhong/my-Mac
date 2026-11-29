@@ -636,23 +636,6 @@
     clearNaturalTimers();
     setLoop(false);
     setStatus("正在自然拼读…", "loading");
-    // Prefer one continuous utterance. It keeps every phoneme and syllable
-    // blend in the same voice and avoids a collage of separate clips.
-    try {
-      const payload = await postJson(card.natural_phonics_url);
-      if (run !== naturalRunId || activeCard !== card) {
-        return;
-      }
-      wordElement.classList.add("is-playing");
-      await playAudioAndWait(payload.audio_url, payload.duration_ms);
-      wordElement.classList.remove("is-playing");
-      if (run === naturalRunId) {
-        setStatus("");
-      }
-      return;
-    } catch (error) {
-      // Fall through to the clip-by-clip sequence below.
-    }
     try {
       const phonemeUrls = Array.isArray(card.phoneme_audio_urls)
         ? card.phoneme_audio_urls
@@ -789,21 +772,6 @@
     clearNaturalTimers();
     setLoop(false);
     setStatus("正在音节拼读…", "loading");
-    try {
-      const payload = await postJson(card.syllable_sequence_url);
-      if (run !== naturalRunId || activeCard !== card) {
-        return;
-      }
-      wordElement.classList.add("is-playing");
-      await playAudioAndWait(payload.audio_url, payload.duration_ms);
-      wordElement.classList.remove("is-playing");
-      if (run === naturalRunId) {
-        setStatus("");
-      }
-      return;
-    } catch (error) {
-      // Fall through to the syllable-by-syllable sequence below.
-    }
     try {
       const syllableUrls = Array.isArray(card.syllable_audio_urls)
         ? card.syllable_audio_urls
