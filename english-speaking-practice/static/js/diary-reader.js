@@ -168,6 +168,7 @@
     setBusy(control, true);
     const audio = new Audio(cached.audioUrl);
     audio.preservesPitch = true;
+    audio.webkitPreservesPitch = true;
     audio.playbackRate = playbackRate;
     const timings = buildTimings(words, cached.timings, cached.durationMs);
     const session = {
@@ -215,6 +216,9 @@
     }
 
     const controlCache = control._readCache || (control._readCache = {});
+    if (!controlCache[speed] && control._prefetchPromise) {
+      await control._prefetchPromise;
+    }
     const playbackRate =
       speed === "slow"
         ? Number(control.dataset.slowPlaybackRate) || 0.8
@@ -302,6 +306,63 @@
       setStatus(control, error.message || "朗读失败，请重试。", "error");
     }
   }
+
+  function prefetchSentenceAudio(control) {
+    if (control._prefetchPromise) {
+      return control._prefetchPromise;
+    }
+    control._prefetchPromise = (async () => {
+    const cache = control._readCache || (control._readCache = {});
+    if (cache.normal) {
+      return;
+    }
+    const url = control.dataset.normalUrl;
+    const csrfToken = getCookie("csrftoken");
+    if (!url || !csrfToken) {
+      return;
+    }
+    try {
+      const formData = new FormData();
+      formData.append("format", "json");
+      const response = await fetch(url, {
+        method: "POST",
+        body: formData,
+        credentials: "same-origin",
+        headers: {
+          "X-CSRFToken": csrfToken,
+          "X-Requested-With": "fetch",
+        },
+      });
+      const contentType = response.headers.get("content-type") || "";
+      if (!response.ok || !contentType.includes("application/json")) {
+        return;
+      }
+      const payload = await response.json();
+      if (!payload || !payload.ok || cache.normal) {
+        return;
+      }
+      const entry = {
+        audioUrl: payload.audio_url,
+        timings: payload.timings,
+        durationMs: payload.duration_ms,
+      };
+      cache.normal = entry;
+      cache.slow = entry;
+      if (payload.audio_url) {
+        fetch(payload.audio_url, { cache: "force-cache" }).catch(() => {});
+      }
+    } catch (_error) {
+      // A click will retry normally.
+    }
+    })();
+    return control._prefetchPromise;
+  }
+
+  controls.forEach((control, index) => {
+    window.setTimeout(() => {
+      void prefetchSentenceAudio(control);
+    }, 350 + index * 350);
+  });
 
   controls.forEach((control) => {
     buttonsFor(control).forEach((button) => {

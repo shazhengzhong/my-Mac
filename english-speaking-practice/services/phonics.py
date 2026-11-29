@@ -75,7 +75,7 @@ _STRESS_MARKS = set("ˈˌ")
 _PHONEME_DIR = Path(__file__).resolve().parent / "data" / "phonemes"
 _HUMAN_GAP_MS = 80
 _HUMAN_CROSSFADE_MS = 35
-_HUMAN_DEFAULT_CLIP_MS = 1000
+_HUMAN_DEFAULT_CLIP_MS = 600
 _HUMAN_CLIP_MS: dict[str, int] = {}
 HUMAN_VOICE = "fixed-word-ipa"
 
@@ -723,13 +723,35 @@ _HUMAN_COMPOSITE: dict[str, tuple[str, str]] = {}
 
 def _human_file(phoneme: str, accent: str) -> str | None:
     table = _HUMAN_BY_ACCENT.get(accent) or _HUMAN_BY_ACCENT["us"]
-    filename = table.get(phoneme)
-    if not filename:
+    return table.get(phoneme)
+
+
+# Stops/affricates stay at natural speed; continuous sounds and vowels are
+# played a little slower in the browser with pitch preservation.
+_FAST_PHONEMES = {"p", "b", "t", "d", "k", "g", "ɡ", "tʃ", "dʒ", "ɾ"}
+_PHONEME_SLOW_RATE = 0.55
+
+
+def phoneme_audio_filename(phoneme: str, accent: str) -> str | None:
+    """Return the fixed WAV filename for a phoneme, if one exists."""
+    return _human_file(phoneme, accent)
+
+
+def phoneme_playback_rate(phoneme: str) -> float:
+    return 1.0 if phoneme in _FAST_PHONEMES else _PHONEME_SLOW_RATE
+
+
+def phoneme_asset_path(filename: str) -> Path | None:
+    """Resolve a phoneme WAV path, refusing traversal outside the library."""
+    if not filename or ".." in filename:
         return None
-    long_filename = f"long/{filename}"
-    if (_PHONEME_DIR / long_filename).exists():
-        return long_filename
-    return filename
+    root = _PHONEME_DIR.resolve()
+    candidate = (root / filename).resolve()
+    if root not in candidate.parents:
+        return None
+    if candidate.suffix.lower() != ".wav" or not candidate.is_file():
+        return None
+    return candidate
 
 
 @lru_cache(maxsize=128)

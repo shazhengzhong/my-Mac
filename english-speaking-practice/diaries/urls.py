@@ -84,6 +84,11 @@ urlpatterns = [
         name="word_syllable_audio",
     ),
     path(
+        "phonemes/<path:filename>",
+        views.phoneme_library_audio,
+        name="phoneme_library_audio",
+    ),
+    path(
         "words/<uuid:token_id>/phoneme/<int:index>/",
         views.word_phoneme_audio,
         name="word_phoneme_audio",

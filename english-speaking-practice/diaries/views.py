@@ -11,7 +11,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.http import Http404, HttpResponse, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -46,6 +46,9 @@ from services.phonics import (
     generate_phoneme_audio,
     generate_single_phoneme_audio,
     letter_cards_for_word,
+    phoneme_asset_path,
+    phoneme_audio_filename,
+    phoneme_playback_rate,
     phonics_for_word,
     phonemes_for_ipa,
     syllable_audio_text,
@@ -1171,11 +1174,24 @@ def word_card(request, token_id):
                 else ""
             ),
             "phoneme_audio_urls": [
-                reverse("word_phoneme_audio", args=[token.id, index])
-                for index in range(len(phonics.phonemes))
-            ]
-            if tts["ready"]
-            else [],
+                (
+                    reverse(
+                        "phoneme_library_audio",
+                        kwargs={"filename": filename},
+                    )
+                    + "?v=20261129a"
+                    if filename
+                    else ""
+                )
+                for filename in (
+                    phoneme_audio_filename(phoneme, phonics.accent)
+                    for phoneme in phonics.phonemes
+                )
+            ],
+            "phoneme_rates": [
+                phoneme_playback_rate(phoneme)
+                for phoneme in phonics.phonemes
+            ],
         }
     )
 
@@ -1868,7 +1884,7 @@ def _human_single_phoneme_payload(
         speed="word",
         rate=0,
         text=f"{accent}|{phoneme}",
-        context=f"{accent}|human-phoneme:v4",
+        context=f"{accent}|human-phoneme:v5",
     )
     existing = (
         WordTtsRender.objects.filter(
@@ -2439,6 +2455,17 @@ def word_syllable_audio(request, token_id, index):
         error_message="音节发音生成失败，请稍后再试。",
     )
     return JsonResponse(payload, status=status)
+
+
+@login_required
+def phoneme_library_audio(request, filename):
+    """Serve the bundled fixed phoneme WAV with a long browser cache."""
+    path = phoneme_asset_path(filename)
+    if path is None:
+        raise Http404("音素音频不存在")
+    response = FileResponse(path.open("rb"), content_type="audio/wav")
+    response["Cache-Control"] = "private, max-age=31536000, immutable"
+    return response
 
 
 @login_required
@@ -3748,7 +3775,6 @@ def delete_recording(request, recording_id):
 
 @login_required
 @require_http_methods(["GET", "HEAD"])
-@never_cache
 def serve_audio_asset(request, asset_id):
     """Serve one private audio file, including byte ranges needed by Safari."""
     asset = get_object_or_404(AudioAsset, pk=asset_id, owner=request.user)
@@ -3789,6 +3815,10 @@ def serve_audio_asset(request, asset_id):
 
     extension = asset.relative_path.rsplit(".", 1)[-1] if "." in asset.relative_path else "bin"
     response["Accept-Ranges"] = "bytes"
-    response["Cache-Control"] = "private, no-store"
+    if asset.purpose == AudioAsset.Purpose.RECORDING:
+        response["Cache-Control"] = "private, no-store"
+    else:
+        response["Cache-Control"] = "private, max-age=31536000, immutable"
+        response["Vary"] = "Cookie"
     response["Content-Disposition"] = f'inline; filename="{asset.id}.{extension}"'
     return response

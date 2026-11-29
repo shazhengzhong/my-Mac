@@ -166,10 +166,16 @@
     return payload;
   }
 
-  async function playUrl(url, { autoplay = true, message = "" } = {}) {
+  async function playUrl(
+    url,
+    { autoplay = true, message = "", rate = 1 } = {},
+  ) {
     const request = ++audioRequestId;
     audio.pause();
     audio.loop = loop;
+    audio.preservesPitch = true;
+    audio.webkitPreservesPitch = true;
+    audio.playbackRate = rate;
     audio.src = url;
     audio.volume = 1;
     audio.load();
@@ -189,29 +195,62 @@
     }
   }
 
+  const wordAudioCache = new Map();
+
+  function prefetchWordAudio(url) {
+    if (!url) {
+      return Promise.resolve("");
+    }
+    const cached = wordAudioCache.get(url);
+    if (cached) {
+      return cached.promise;
+    }
+    const entry = { promise: null, audioUrl: "" };
+    entry.promise = postJson(url)
+      .then((payload) => {
+        entry.audioUrl = payload.audio_url || "";
+        if (entry.audioUrl) {
+          fetch(entry.audioUrl, { cache: "force-cache" }).catch(() => {});
+        }
+        return entry.audioUrl;
+      })
+      .catch((error) => {
+        wordAudioCache.delete(url);
+        throw error;
+      });
+    wordAudioCache.set(url, entry);
+    return entry.promise;
+  }
+
+  function ensureWordAudio(card) {
+    if (!card || !card.word_tts_url) {
+      return Promise.resolve("");
+    }
+    if (card.audioUrl) {
+      return Promise.resolve(card.audioUrl);
+    }
+    return prefetchWordAudio(card.word_tts_url).then((url) => {
+      card.audioUrl = url;
+      return url;
+    });
+  }
+
   async function playWord({ autoplay = true } = {}) {
     if (!activeCard || !activeCard.tts_ready || !activeCard.word_tts_url) {
       setStatus("当前没有可用的单词发音。", "warning");
       return;
     }
-    if (activeCard.audioUrl) {
-      await playUrl(activeCard.audioUrl, {
-        autoplay,
-        message: autoplay ? "" : "",
-      });
-      return;
-    }
-
     const card = activeCard;
     const request = ++audioRequestId;
-    setStatus("正在生成单词发音…", "loading");
+    if (!card.audioUrl) {
+      setStatus("正在生成单词发音…", "loading");
+    }
     try {
-      const payload = await postJson(card.word_tts_url);
-      if (request !== audioRequestId || activeCard !== card) {
+      const url = await ensureWordAudio(card);
+      if (request !== audioRequestId || activeCard !== card || !url) {
         return;
       }
-      card.audioUrl = payload.audio_url;
-      await playUrl(payload.audio_url, { autoplay });
+      await playUrl(url, { autoplay });
     } catch (error) {
       if (request === audioRequestId) {
         setStatus(error.message || "单词发音生成失败，请重试。", "error");
@@ -472,6 +511,13 @@
     const phonemeUrls = Array.isArray(data.phoneme_audio_urls)
       ? data.phoneme_audio_urls
       : [];
+    // Static immutable files: warm the HTTP cache so a letter card starts
+    // immediately when tapped.
+    phonemeUrls.forEach((url) => {
+      if (url) {
+        fetch(url, { cache: "force-cache" }).catch(() => {});
+      }
+    });
     const letterCards = Array.isArray(data.letter_cards)
       ? data.letter_cards
       : [];
@@ -579,23 +625,16 @@
       return;
     }
     const card = activeCard;
-    const request = ++audioRequestId;
+    const rate = Number(card.phoneme_rates?.[index]) || 1;
     setLoop(false);
-    setStatus("正在生成音素发音…", "loading");
-    try {
-      const payload = await postJson(card.phoneme_audio_urls[index]);
-      if (request !== audioRequestId || activeCard !== card) {
-        return;
-      }
-      await playUrl(payload.audio_url, { autoplay: true });
-    } catch (error) {
-      if (request === audioRequestId) {
-        setStatus(error.message || "音素发音生成失败，请重试。", "error");
-      }
-    }
+    setStatus("");
+    await playUrl(card.phoneme_audio_urls[index], {
+      autoplay: true,
+      rate,
+    });
   }
 
-  function playAudioAndWait(url, durationMs) {
+  function playAudioAndWait(url, durationMs, rate = 1) {
     return new Promise((resolve) => {
       let finished = false;
       let timeoutId = null;
@@ -619,6 +658,8 @@
       );
       audio.pause();
       audio.loop = false;
+      audio.preservesPitch = true;
+      audio.playbackRate = rate;
       audio.src = url;
       audio.volume = 1;
       audio.load();
@@ -637,20 +678,19 @@
     setLoop(false);
     setStatus("正在自然拼读…", "loading");
     try {
-      const phonemeUrls = Array.isArray(card.phoneme_audio_urls)
-        ? card.phoneme_audio_urls
-        : [];
       const syllableUrls = Array.isArray(card.syllable_audio_urls)
         ? card.syllable_audio_urls
         : [];
-      const [phonemePayloads, syllablePayloads, wordPayload] = await Promise.all([
-        Promise.all(phonemeUrls.map((url) => postJson(url))),
+      const [syllablePayloads, wordUrl] = await Promise.all([
         Promise.all(syllableUrls.map((url) => postJson(url))),
-        card.word_tts_url ? postJson(card.word_tts_url) : Promise.resolve(null),
+        card.word_tts_url ? ensureWordAudio(card) : Promise.resolve(""),
       ]);
       if (run !== naturalRunId || activeCard !== card) {
         return;
       }
+      const wordPayload = wordUrl
+        ? { audio_url: wordUrl, duration_ms: 1000 }
+        : null;
       const playWordOnce = async () => {
         if (!wordPayload || !wordPayload.audio_url) {
           return;
@@ -663,17 +703,16 @@
         wordElement.classList.remove("is-playing");
       };
       const playPhonemeOnce = async (index) => {
-        if (!phonemePayloads[index]) {
+        const url = card.phoneme_audio_urls?.[index];
+        if (!url) {
           return;
         }
+        const rate = Number(card.phoneme_rates?.[index]) || 1;
         const activeTiles = phonemeTileElements.filter(
           (tile) => tile.dataset.phonemeIndex === String(index),
         );
         activeTiles.forEach((tile) => tile.classList.add("is-playing"));
-        await playAudioAndWait(
-          phonemePayloads[index].audio_url,
-          phonemePayloads[index].duration_ms,
-        );
+        await playAudioAndWait(url, 1000, rate);
         activeTiles.forEach((tile) => tile.classList.remove("is-playing"));
         await new Promise((resolve) => window.setTimeout(resolve, 30));
       };
@@ -728,7 +767,11 @@
           }
         }
       } else {
-        for (let index = 0; index < phonemePayloads.length; index += 1) {
+        for (
+          let index = 0;
+          index < (card.phoneme_audio_urls?.length || 0);
+          index += 1
+        ) {
           if (run !== naturalRunId || activeCard !== card) {
             return;
           }
@@ -846,6 +889,9 @@
       ...data,
       audioUrl: "",
     };
+    if (activeCard.tts_ready && activeCard.word_tts_url) {
+      void ensureWordAudio(activeCard).catch(() => {});
+    }
     renderWord(data);
     renderIPA(data);
     if (accentBadge) {
@@ -981,6 +1027,10 @@
       return;
     }
     event.preventDefault();
+    const wordTtsUrl = trigger.dataset.wordTtsUrl;
+    if (wordTtsUrl) {
+      prefetchWordAudio(wordTtsUrl).catch(() => {});
+    }
     void openWord(trigger);
   });
 

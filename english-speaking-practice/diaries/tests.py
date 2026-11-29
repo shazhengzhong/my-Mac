@@ -219,9 +219,9 @@ class PronunciationServiceTests(TestCase):
                     or filename.startswith("words/"),
                     filename,
                 )
-        self.assertEqual(_human_file("f", "us"), "long/fixed/us/f.wav")
-        self.assertEqual(_human_file("æ", "us"), "long/fixed/us/ae.wav")
-        self.assertEqual(_human_file("æ", "uk"), "long/fixed/uk/ae.wav")
+        self.assertEqual(_human_file("f", "us"), "fixed/us/f.wav")
+        self.assertEqual(_human_file("æ", "us"), "fixed/us/ae.wav")
+        self.assertEqual(_human_file("æ", "uk"), "fixed/uk/ae.wav")
         self.assertIn("words/us/", _human_file("eɪ", "us") or "")
         self.assertIn("words/uk/", _human_file("eɪ", "uk") or "")
         us = generate_single_phoneme_audio("i", "us")[0]
@@ -3694,6 +3694,46 @@ class WordCardTests(AudioTestBase):
             [(card["letter"], card["phoneme"]) for card in cards],
             [("c", "k"), ("ur", "ɜː"), ("l", "l"), ("y", "i")],
         )
+
+    def test_word_card_returns_direct_phoneme_file_urls(self):
+        token = self._water_token()
+        response = self.client.post(reverse("word_card", args=[token.id]))
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(
+            len(payload["phoneme_audio_urls"]),
+            len(payload["phonemes"]),
+        )
+        self.assertEqual(
+            len(payload["phoneme_rates"]),
+            len(payload["phonemes"]),
+        )
+        self.assertIn(
+            "/phonemes/fixed/us/",
+            payload["phoneme_audio_urls"][0],
+        )
+        self.assertEqual(payload["phoneme_rates"][0], 0.55)
+
+    def test_phoneme_library_audio_is_private_and_cacheable(self):
+        url = reverse(
+            "phoneme_library_audio",
+            kwargs={"filename": "fixed/us/f.wav"},
+        )
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "audio/wav")
+        self.assertIn("private", response["Cache-Control"])
+        self.assertIn("immutable", response["Cache-Control"])
+
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 302)
+
+        self.client.force_login(self.owner, backend=MODEL_BACKEND)
+        missing = reverse(
+            "phoneme_library_audio",
+            kwargs={"filename": "fixed/us/not-a-file.wav"},
+        )
+        self.assertEqual(self.client.get(missing).status_code, 404)
 
     def test_word_card_returns_phonics_cards_for_tabby(self):
         _diary, sentence = self.make_sentence(text="tabby")
