@@ -1,15 +1,26 @@
-# Human IPA phoneme recordings
+# Fixed IPA phoneme library
 
-Source: [Yun-lab7/ipa-sound-lab](https://github.com/Yun-lab7/ipa-sound-lab) audio directory.
-The recordings are human pronunciations from Wikimedia Commons and Lingua Libre. The page
-code is MIT; the audio files keep their own licenses (CC BY-SA 3.0/4.0, CC BY 4.0, CC0).
+The primary letter-card library is a fixed set of mono 22,050 Hz WAVs:
 
-Local modifications: OGG converted to mono 22,050 Hz WAV, silence trimmed, faded, and
-peak-normalized. Plosive letter cards use release-only clips cut from CC0 Lingua Libre word
-recordings (``plosive-*.wav``); the older Commons plosive files are kept for reference but are
-not used for p/b/t/d/k/g. Diphthongs use one complete recording per sound (``diphthong-*.wav``),
-not two vowels spliced together. The British /əʊ/ card uses a British single recording cut from
-the first word of "oh so".
+- **Consonants** come from [Open Letter Sounds](https://github.com/purplecomputerorg/openlettersounds)
+  (CC0, voice `marin`), a phonics-specific library where stops are clipped with no added "uh".
+- **Vowels and the remaining consonants** are fixed WAVs generated once from Azure AI Speech
+  (`en-US-AriaNeural` / `en-GB-SoniaNeural`) under `fixed/us/` and `fixed/uk/`. These are
+  AI-generated voices; playback reads the stored WAV and does not call TTS. They are trimmed,
+  faded and peak-normalized. Generate them with `scripts/build_fixed_phonemes.py` if the
+  directory is missing.
+- **Diphthongs** are single human recordings from Lingua Libre / Wikimedia Commons. They are
+  not two vowels spliced together.
+- The older Yun-lab7/Commons recordings are retained for reference but are **not used by the
+  primary mapping**; they were the source of the impure letter-name sounds.
+
+Rhotic and centering combinations (`ɪə`, `eə`, `ʊə`, `ɑr`, `ɔr`, `ɜr`, `ər`, `ɪr`, `ɛr`, `ʊr`)
+are still composed at runtime from the fixed vowel + /r/ recordings.
+
+## Historical Yun-lab7/Commons recordings (reference only)
+
+These files remain in the repository for traceability but are not referenced by the primary
+phoneme mapping.
 
 | File | IPA keys | Description | Author | License | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -50,6 +61,26 @@ the first word of "oh so".
 | `open-mid-central-unrounded-vowel.wav` | ɜː, ɝː | Open-mid central unrounded vowel | No machine-readable author provided. Denelson83 assumed (based on copyright claims). | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Open-mid_central_unrounded_vowel.ogg |
 | `mid-central-vowel.wav` | ə, ɚ | Mid-central vowel | No machine-readable author provided. Denelson83 assumed (based on copyright claims). | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Mid-central_vowel.ogg |
 
+## Open Letter Sounds (CC0)
+
+| Directory | Contents | Author | License | Source |
+| --- | --- | --- | --- | --- |
+| `ols/` | p, b, t, d, k, g, f, v, s, z, h, m, n, l, r, w, j, dʒ | Purple Computer, voice `marin` | CC0 1.0 | https://github.com/purplecomputerorg/openlettersounds |
+
+The files were resampled from 24,000 Hz to 22,050 Hz; the original trimming and loudness
+normalization were kept. See `ols/LICENSE`.
+
+## Azure fixed phonemes (AI-generated)
+
+| Directory | Contents | Voice | Usage |
+| --- | --- | --- | --- |
+| `fixed/us/` | æ, ɛ, ɪ, i, iː, ɑ, ʌ, ʊ, u, uː, ɔ, ɔː, ə, ɚ, ɝ, θ, ð, ʃ, ʒ, ŋ, tʃ | en-US-AriaNeural | Stored WAV, no runtime TTS |
+| `fixed/uk/` | æ, e, ɪ, i, iː, ɑː, ɒ, ɔː, ʊ, u, uː, ʌ, ɜː, ə, θ, ð, ʃ, ʒ, ŋ, tʃ | en-GB-SoniaNeural | Stored WAV, no runtime TTS |
+
+These files are synthesized with Azure AI Speech and are disclosed as AI-generated voice.
+They are not recordings of a human speaker. Generated on the paid Azure Speech tier; see the
+Azure Product Terms for output-use rights. Each file is trimmed, faded and peak-normalized.
+
 ## Single diphthong recordings
 
 | File | IPA | Speaker | License | Source |
@@ -61,10 +92,10 @@ the first word of "oh so".
 | `diphthong-əʊ.wav` | əʊ (British) | Vealhurl | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Vealhurl-oh_so.wav |
 | `diphthong-ɔɪ.wav` | ɔɪ | Vealhurl | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Vealhurl-oy.wav |
 
-## Release-only plosive recordings
+## Historical release-only plosive recordings
 
-These are the first 30–34 ms (the release plus the very start of the following vowel) cut from
-CC0 words. They contain no added schwa and are used for the letter cards.
+These files are retained for reference but are no longer used by the primary mapping; the
+Open Letter Sounds stop clips replace them.
 
 | File | IPA | Source word | Speaker | License | Source |
 | --- | --- | --- | --- | --- | --- |

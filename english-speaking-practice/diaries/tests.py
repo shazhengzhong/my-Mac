@@ -45,7 +45,9 @@ from services.ocr import (
 )
 from services.phonics import (
     _HUMAN_BASE,
+    _HUMAN_BY_ACCENT,
     _HUMAN_COMPOSITE,
+    _human_file,
     generate_phoneme_audio,
     generate_single_phoneme_audio,
     phonemes_for_ipa,
@@ -197,7 +199,7 @@ class PronunciationServiceTests(TestCase):
             phonics_for_word("water", "uk")
         )
         self.assertTrue(wav.startswith(b"RIFF"))
-        self.assertEqual(voice, "human-commons-ipa")
+        self.assertEqual(voice, "fixed-phonics-ipa")
         self.assertGreater(duration_ms, 0)
         self.assertGreater(len(wav), 1000)
 
@@ -207,15 +209,37 @@ class PronunciationServiceTests(TestCase):
             self.assertIn("diphthong-", _HUMAN_BASE[phoneme])
             wav, voice, duration_ms = generate_single_phoneme_audio(phoneme)
             self.assertTrue(wav.startswith(b"RIFF"))
-            self.assertEqual(voice, "human-commons-ipa")
+            self.assertEqual(voice, "fixed-phonics-ipa")
             self.assertGreater(duration_ms, 300)
 
-    def test_stops_keep_only_a_short_release(self):
+    def test_fixed_library_uses_cc0_consonants_and_accent_vowels(self):
+        for filename in _HUMAN_BASE.values():
+            self.assertTrue(
+                filename.startswith("ols/")
+                or filename.startswith("diphthong-"),
+                filename,
+            )
+        self.assertEqual(_human_file("f", "us"), "ols/f.wav")
+        self.assertEqual(_human_file("æ", "us"), "fixed/us/ae.wav")
+        self.assertEqual(_human_file("æ", "uk"), "fixed/uk/ae.wav")
+        self.assertTrue(
+            all(
+                value.startswith("fixed/")
+                for table in _HUMAN_BY_ACCENT.values()
+                for value in table.values()
+            )
+        )
+        us = generate_single_phoneme_audio("i", "us")[0]
+        uk = generate_single_phoneme_audio("i", "uk")[0]
+        self.assertNotEqual(us, uk)
+
+    def test_stops_are_clipped_without_a_vowel(self):
         for phoneme in ("p", "b", "t", "d", "k", "g"):
             _wav, _voice, duration_ms = generate_single_phoneme_audio(
                 phoneme
             )
-            self.assertLessEqual(duration_ms, 60)
+            self.assertGreater(duration_ms, 20)
+            self.assertLessEqual(duration_ms, 350)
 
     def test_analyze_sentence_marks_unknown_and_preserves_order(self):
         tokens = analyze_sentence("I wrote water for Shazhengzhong.")
@@ -2988,7 +3012,7 @@ class PhonicsAudioTests(AudioTestBase):
             self.assertTrue(first.json()["ok"])
             render = WordTtsRender.objects.get(owner=self.owner)
             self.assertEqual(render.provider, "human_phonemes")
-            self.assertEqual(render.voice, "human-commons-ipa")
+            self.assertEqual(render.voice, "fixed-phonics-ipa")
             self.assertEqual(
                 render.audio.purpose,
                 AudioAsset.Purpose.WORD_TTS,
@@ -3011,7 +3035,7 @@ class PhonicsAudioTests(AudioTestBase):
         azure.assert_not_called()
         render = WordTtsRender.objects.get(owner=self.owner)
         self.assertEqual(render.provider, "human_phoneme")
-        self.assertLessEqual(render.audio.duration_ms, 60)
+        self.assertLessEqual(render.audio.duration_ms, 350)
 
     def test_lookup_phonics_audio_uses_lookup_target(self):
         lookup = lookup_word(self.owner, "water")

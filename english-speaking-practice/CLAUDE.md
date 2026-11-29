@@ -35,7 +35,7 @@
 - 单词测评：腾讯云 SOE；拍照 OCR：腾讯云 OCR；Key 只在 `.env`。
 - 单词卡释义：DeepSeek 按需生成结构化 `senses`（多词性/多释义），缓存在 `WordLookup.senses`；第一次点新词可能等待 1–2 秒。查词使用独立的每日额度 `WORD_LOOKUP_DAILY_REQUEST_LIMIT`（默认 100），不再挤占日记翻译的 20 次额度；额度不足时单词卡会显示具体提示。
 - 音节播放：单词卡同时显示**拼写音节**和**音标音节**。拼写切分优先使用 Moby 公有领域 hyphenation 数据，并把双写辅音边界移到后一音节（banana→ba·na·na、tabby→ta·bby、family→fa·mi·ly），OOV 才回退 pyphen。音标音节来自 CMU/syllabify，并做了 maximal-onset 调整（banana→bə·ˈnæ·nə、tabby→ˈtæ·bi）。**不要再用 CosyVoice 直接合成孤立音标音节**：`B AH0` 单独会读成 “Bye”、`N AE1` 会读成 “Nah”。单个音节按钮优先用 Azure IPA SSML 直接合成完整音节；失败才取 Azure 整词音频，用腾讯 SOE 返回的音素时间轴按 CMU 音节切分并缓存；**音节序列优先用 Azure IPA SSML 一次合成“各音节 + 短停顿 + 最后完整整词”**，失败才回退到切片拼接；单词卡底部提供「自然拼读」（整词 → 每个音节先读纯音素、再读该音节拼读 → 整词；音素不加 schwa，并截掉尾噪；逐个高亮）和「音节拼读」两个按钮；「音节拼读」也是整词 → 各音节 → 整词。英式音素/音节数据已经接入：Britfone 保留全部发音变体，按美式音节数选择最匹配的变体（family→/ˈfæməli/）；再用英式 IPA 的元音核做 maximal-onset 切分，与拼写音节对齐（comfortable→kʌm|fə|tə|bəl、vegetable→ˈvedʒ|tə|bəl）。英式音节数少于拼写音节数时，字母卡按最短相邻拼写音节合并（vege|ta|ble），音标音节按钮按实际音节高亮；-le 结尾按 /əl/ 处理，l 卡对应 /l/、末尾 e 卡静音；只有 Britfone 未收录且没有人工校对、或英式音节多于拼写音节时才回退美音音素卡（tabby 已加入 `_UK_MANUAL_IPA`），单词发音和 IPA 仍按英音。
-- 单音素音频使用固定本地音素库（`services/data/phonemes`），单音素端点优先返回本地 WAV，失败才回退 Azure IPA SSML。塞音 p/b/t/d/k/g 已改为从 CC0 Lingua Libre 单词开头截取的 30–34 ms release-only 片段，不带 schwa；双元音 eɪ/aɪ/aʊ/oʊ/əʊ/ɔɪ 使用单条完整录音，不再由两个元音拼接；ɪə/eə/ʊə/ər 等组合音仍由基础音素拼接。需要服务器有 `ffmpeg`。切分失败（无 ffmpeg、SOE 无音素时间轴、OOV 数量不一致）才回退 CMU SSML。UK 无音标音节数据时回退到 Azure 拼写音节文本。
+- 单音素音频使用固定本地库（`services/data/phonemes`），单音素端点优先返回本地 WAV，失败才回退 Azure IPA SSML。旧的 Yun-lab7/Commons 录音本身很多是字母名/带元音，是之前“发音又变回错误”的根因，现已不进入主映射：辅音 p/b/t/d/k/g/f/v/s/z/h/m/n/l/r/w/j/dʒ 用 `ols/` 的 Open Letter Sounds（CC0，停音不带 schwa，连续音可保持）；元音和 θ/ð/ʃ/ʒ/ŋ/tʃ 用 `fixed/us/`、`fixed/uk/` 的固定 WAV，这些文件由 Azure IPA 一次性生成后固化，播放时不再调用 TTS，音色是 AI 合成（CREDITS.md 已披露）；双元音 eɪ/aɪ/aʊ/oʊ/əʊ/ɔɪ 使用单条完整人声录音，不用两个元音拼接。可用 `scripts/build_fixed_phonemes.py` 重建 fixed 目录。ɪə/eə/ʊə/ɑr/ɔr/ɜr/ər 等组合音仍由固定元音 + /r/ 拼接。需要服务器有 `ffmpeg`。切分失败（无 ffmpeg、SOE 无音素时间轴、OOV 数量不一致）才回退 CMU SSML。UK 无音标音节数据时回退到 Azure 拼写音节文本。
 - 录音测评：单词卡只显示一个分数，录音保留并可在分数旁点击回放；低于 70 分播放警示音，70 分及以上播放正确提示音。
 - 测评提示音采用组合方案：高分（≥70）用试听页 **11 号美音语音 “Great!”**；低分（<70）用试听页 **1 号木琴的低分音**（G4→C4 下行）。`static/audio/assess-high.wav` / `assess-low.wav` 分别是这两段音频。浏览器只播放一份 HTML audio；Web Audio 只作后备。
 - Android 壳 1.16 起通过 `FamilyFeedback.playAssessmentTone()` 用原生 `MediaPlayer` 播放 APK 内置的 `assets/assess_high.wav` / `assets/assess_low.wav`，走 `USAGE_ALARM` / `STREAM_ALARM` 音轨；壳内只播放原生音频，不叠加网页提示音。闹钟音量为 0 时回退到网页 WAV。
@@ -50,7 +50,7 @@ source .venv/bin/activate
 python manage.py test
 ```
 
-- 目前测试数：245 个，全部通过。
+- 目前测试数：246 个，全部通过。
 - 音节切分依赖系统 `ffmpeg`（当前已安装在 `/opt/homebrew/bin/ffmpeg`）；缺失时自动回退 CMU SSML。
 - HTTP 开发服务：`python manage.py runserver 0.0.0.0:8000`
 - HTTPS 局域网服务：`.venv/bin/python manage.py runserver_plus 0.0.0.0:8443 --cert-file var/certs/lan-cert.pem --key-file var/certs/lan-key.pem`

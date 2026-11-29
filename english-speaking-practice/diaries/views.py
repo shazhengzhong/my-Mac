@@ -1970,7 +1970,10 @@ def _human_single_phoneme_payload(
         return None
     phoneme = phonemes[index]
     try:
-        wav, voice, duration_ms = generate_single_phoneme_audio(phoneme)
+        wav, voice, duration_ms = generate_single_phoneme_audio(
+            phoneme,
+            accent,
+        )
     except PhonicsError:
         return None
     cache_key = tts_cache_key(
@@ -1980,8 +1983,8 @@ def _human_single_phoneme_payload(
         style="phonics_single_phoneme",
         speed="word",
         rate=0,
-        text=f"{word}|{index}|{phoneme}",
-        context=f"{accent}|human-phoneme:v2",
+        text=f"{accent}|{phoneme}",
+        context=f"{accent}|human-phoneme:v3",
     )
     existing = (
         WordTtsRender.objects.filter(

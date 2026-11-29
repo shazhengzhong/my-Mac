@@ -79,54 +79,54 @@ _HUMAN_DEFAULT_CLIP_MS = 300
 # letter card says /p/, not "puh"; affricates keep their short fricative
 # release; vowels and diphthongs keep enough length to stay identifiable.
 _HUMAN_CLIP_MS = {
-    "p": 30,
-    "t": 30,
-    "k": 30,
-    "b": 34,
-    "d": 34,
-    "g": 34,
-    "ɡ": 34,
-    "tʃ": 130,
-    "dʒ": 130,
-    "f": 220,
-    "v": 200,
-    "θ": 200,
-    "ð": 200,
-    "s": 180,
-    "z": 180,
-    "ʃ": 200,
-    "ʒ": 200,
-    "h": 180,
-    "m": 300,
-    "n": 300,
-    "ŋ": 300,
-    "l": 300,
-    "ɫ": 300,
-    "r": 260,
-    "ɹ": 260,
-    "ɾ": 55,
-    "w": 260,
-    "j": 260,
-    "i": 320,
-    "iː": 320,
-    "ɪ": 280,
-    "e": 300,
-    "ɛ": 300,
-    "æ": 320,
-    "ʌ": 300,
-    "ɑ": 320,
-    "ɑː": 320,
-    "ɒ": 300,
-    "ɔ": 300,
-    "ɔː": 320,
-    "ʊ": 280,
-    "u": 300,
-    "uː": 320,
-    "ɜː": 320,
-    "ɝ": 320,
-    "ɝː": 320,
-    "ə": 260,
-    "ɚ": 260,
+    "p": 260,
+    "t": 260,
+    "k": 260,
+    "b": 260,
+    "d": 260,
+    "g": 260,
+    "ɡ": 260,
+    "tʃ": 220,
+    "dʒ": 260,
+    "f": 320,
+    "v": 320,
+    "θ": 280,
+    "ð": 280,
+    "s": 320,
+    "z": 320,
+    "ʃ": 300,
+    "ʒ": 300,
+    "h": 200,
+    "m": 360,
+    "n": 360,
+    "ŋ": 320,
+    "l": 360,
+    "ɫ": 360,
+    "r": 320,
+    "ɹ": 320,
+    "ɾ": 260,
+    "w": 320,
+    "j": 320,
+    "i": 450,
+    "iː": 450,
+    "ɪ": 450,
+    "e": 450,
+    "ɛ": 450,
+    "æ": 450,
+    "ʌ": 450,
+    "ɑ": 450,
+    "ɑː": 450,
+    "ɒ": 450,
+    "ɔ": 450,
+    "ɔː": 450,
+    "ʊ": 450,
+    "u": 450,
+    "uː": 450,
+    "ɜː": 450,
+    "ɝ": 450,
+    "ɝː": 450,
+    "ə": 320,
+    "ɚ": 380,
     "eɪ": 600,
     "aɪ": 600,
     "aʊ": 600,
@@ -138,7 +138,7 @@ _HUMAN_CLIP_MS = {
     "ɛə": 500,
     "ʊə": 500,
 }
-HUMAN_VOICE = "human-commons-ipa"
+HUMAN_VOICE = "fixed-phonics-ipa"
 
 
 def syllables_for_word(display_word: str) -> tuple[str, ...]:
@@ -243,64 +243,94 @@ def syllable_audio_text(data: PhonicsData) -> str:
     return ". ".join(part for part in parts if part) + "."
 
 
-# Base recordings from the human IPA library.  Diphthongs are single complete
-# recordings; only centering/rhotic tokens are composed at runtime.
+# Consonants come from Open Letter Sounds (CC0, purpose-built phonics
+# recordings).  Vowels and the remaining consonants are fixed WAVs generated
+# once from Azure's IPA engine and stored under ``fixed/<accent>``.  Diphthongs
+# stay as single human recordings; only centering/rhotic tokens are composed.
 _HUMAN_BASE = {
-    "p": "plosive-p.wav",
-    "b": "plosive-b.wav",
-    "t": "plosive-t.wav",
-    "d": "plosive-d.wav",
-    "tʃ": "voiceless-palato-alveolar-affricate.wav",
-    "dʒ": "voiced-palato-alveolar-affricate.wav",
-    "k": "plosive-k.wav",
-    "g": "plosive-g.wav",
-    "ɡ": "plosive-g.wav",
-    "f": "voiceless-labiodental-fricative.wav",
-    "v": "voiced-labiodental-fricative.wav",
-    "θ": "voiceless-dental-fricative.wav",
-    "ð": "voiced-dental-fricative.wav",
-    "s": "voiceless-alveolar-sibilant.wav",
-    "z": "voiced-alveolar-sibilant.wav",
-    "ʃ": "voiceless-palato-alveolar-sibilant.wav",
-    "ʒ": "voiced-palato-alveolar-sibilant.wav",
-    "h": "voiceless-glottal-fricative.wav",
-    "m": "bilabial-nasal.wav",
-    "n": "alveolar-nasal.wav",
-    "ŋ": "velar-nasal.wav",
-    "l": "alveolar-lateral-approximant.wav",
-    "ɫ": "alveolar-lateral-approximant.wav",
-    "r": "alveolar-approximant.wav",
-    "ɹ": "alveolar-approximant.wav",
-    "ɾ": "voiced-alveolar-plosive.wav",
-    "w": "voiced-labio-velar-approximant.wav",
-    "j": "palatal-approximant.wav",
-    "i": "close-front-unrounded-vowel.wav",
-    "iː": "close-front-unrounded-vowel.wav",
-    "ɪ": "near-close-near-front-unrounded-vowel.wav",
-    "e": "open-mid-front-unrounded-vowel.wav",
-    "ɛ": "open-mid-front-unrounded-vowel.wav",
-    "æ": "near-open-front-unrounded-vowel.wav",
-    "ʌ": "open-mid-back-unrounded-vowel.wav",
-    "ɑ": "open-back-unrounded-vowel.wav",
-    "ɑː": "open-back-unrounded-vowel.wav",
-    "ɒ": "open-back-rounded-vowel.wav",
-    "ɔ": "open-mid-back-rounded-vowel.wav",
-    "ɔː": "open-mid-back-rounded-vowel.wav",
-    "ʊ": "near-close-near-back-rounded-vowel.wav",
-    "u": "close-back-rounded-vowel.wav",
-    "uː": "close-back-rounded-vowel.wav",
-    "ɜː": "open-mid-central-unrounded-vowel.wav",
-    "ɝ": "open-mid-central-unrounded-vowel.wav",
-    "ɝː": "open-mid-central-unrounded-vowel.wav",
-    "ə": "mid-central-vowel.wav",
-    "ɚ": "mid-central-vowel.wav",
-    # Single complete diphthong recordings, not two vowels joined together.
+    "p": "ols/p.wav",
+    "b": "ols/b.wav",
+    "t": "ols/t.wav",
+    "d": "ols/d.wav",
+    "k": "ols/k.wav",
+    "g": "ols/g.wav",
+    "ɡ": "ols/g.wav",
+    "f": "ols/f.wav",
+    "v": "ols/v.wav",
+    "s": "ols/s.wav",
+    "z": "ols/z.wav",
+    "h": "ols/h.wav",
+    "m": "ols/m.wav",
+    "n": "ols/n.wav",
+    "l": "ols/l.wav",
+    "ɫ": "ols/l.wav",
+    "r": "ols/r.wav",
+    "ɹ": "ols/r.wav",
+    "ɾ": "ols/d.wav",
+    "w": "ols/w.wav",
+    "j": "ols/y.wav",
+    "dʒ": "ols/j.wav",
     "eɪ": "diphthong-eɪ.wav",
     "aɪ": "diphthong-aɪ.wav",
     "aʊ": "diphthong-aʊ.wav",
     "oʊ": "diphthong-oʊ.wav",
     "əʊ": "diphthong-əʊ.wav",
     "ɔɪ": "diphthong-ɔɪ.wav",
+}
+_HUMAN_BY_ACCENT = {
+    "us": {
+        "æ": "fixed/us/ae.wav",
+        "e": "fixed/us/epsilon.wav",
+        "ɛ": "fixed/us/epsilon.wav",
+        "ɪ": "fixed/us/small-i.wav",
+        "i": "fixed/us/i.wav",
+        "iː": "fixed/us/i-long.wav",
+        "ɑ": "fixed/us/alpha.wav",
+        "ɑː": "fixed/us/alpha.wav",
+        "ɒ": "fixed/us/alpha.wav",
+        "ʌ": "fixed/us/wedge.wav",
+        "ʊ": "fixed/us/upsilon.wav",
+        "u": "fixed/us/u.wav",
+        "uː": "fixed/us/u-long.wav",
+        "ɔ": "fixed/us/open-o.wav",
+        "ɔː": "fixed/us/open-o-long.wav",
+        "ə": "fixed/us/schwa.wav",
+        "ɚ": "fixed/us/schwa-r.wav",
+        "ɝ": "fixed/us/er.wav",
+        "ɝː": "fixed/us/er.wav",
+        "ɜː": "fixed/us/er.wav",
+        "θ": "fixed/us/theta.wav",
+        "ð": "fixed/us/eth.wav",
+        "ʃ": "fixed/us/esh.wav",
+        "ʒ": "fixed/us/ezh.wav",
+        "ŋ": "fixed/us/eng.wav",
+        "tʃ": "fixed/us/t-esh.wav",
+    },
+    "uk": {
+        "æ": "fixed/uk/ae.wav",
+        "e": "fixed/uk/e.wav",
+        "ɛ": "fixed/uk/e.wav",
+        "ɪ": "fixed/uk/small-i.wav",
+        "i": "fixed/uk/i.wav",
+        "iː": "fixed/uk/i-long.wav",
+        "ɑ": "fixed/uk/alpha-long.wav",
+        "ɑː": "fixed/uk/alpha-long.wav",
+        "ʌ": "fixed/uk/wedge.wav",
+        "ʊ": "fixed/uk/upsilon.wav",
+        "u": "fixed/uk/u.wav",
+        "uː": "fixed/uk/u-long.wav",
+        "ɔ": "fixed/uk/open-o-long.wav",
+        "ɔː": "fixed/uk/open-o-long.wav",
+        "ɒ": "fixed/uk/turned-alpha.wav",
+        "ə": "fixed/uk/schwa.wav",
+        "ɜː": "fixed/uk/open-mid-central.wav",
+        "θ": "fixed/uk/theta.wav",
+        "ð": "fixed/uk/eth.wav",
+        "ʃ": "fixed/uk/esh.wav",
+        "ʒ": "fixed/uk/ezh.wav",
+        "ŋ": "fixed/uk/eng.wav",
+        "tʃ": "fixed/uk/t-esh.wav",
+    },
 }
 _HUMAN_COMPOSITE = {
     "ɪə": ("ɪ", "ə"),
@@ -315,6 +345,13 @@ _HUMAN_COMPOSITE = {
     "ɛr": ("e", "r"),
     "ʊr": ("ʊ", "r"),
 }
+
+
+def _human_file(phoneme: str, accent: str) -> str | None:
+    if phoneme in _HUMAN_BASE:
+        return _HUMAN_BASE[phoneme]
+    table = _HUMAN_BY_ACCENT.get(accent) or _HUMAN_BY_ACCENT["us"]
+    return table.get(phoneme)
 
 
 @lru_cache(maxsize=128)
@@ -396,32 +433,31 @@ def _crossfade(first: array, second: array, rate: int) -> array:
     return output
 
 
-@lru_cache(maxsize=128)
-def _human_phoneme_audio(phoneme: str) -> tuple[bytes, int]:
+@lru_cache(maxsize=256)
+def _human_phoneme_audio(
+    phoneme: str,
+    accent: str = "us",
+) -> tuple[bytes, int]:
     if phoneme in _HUMAN_COMPOSITE:
         parts = _HUMAN_COMPOSITE[phoneme]
-        first, rate = _load_human_samples(_HUMAN_BASE[parts[0]])
-        second, second_rate = _load_human_samples(_HUMAN_BASE[parts[1]])
+        first_file = _human_file(parts[0], accent)
+        second_file = _human_file(parts[1], accent)
+        if not first_file or not second_file:
+            raise PhonicsError("这个单词含有暂不支持的音素，无法生成示范音。")
+        first, rate = _load_human_samples(first_file)
+        second, second_rate = _load_human_samples(second_file)
         if rate != second_rate:
-            raise PhonicsError("真人音素录音采样率不一致。")
+            raise PhonicsError("音素录音采样率不一致。")
         samples = _crossfade(
-            _cap_samples(
-                first,
-                rate,
-                _HUMAN_CLIP_MS.get(parts[0]),
-            ),
-            _cap_samples(
-                second,
-                rate,
-                _HUMAN_CLIP_MS.get(parts[1]),
-            ),
+            _cap_samples(first, rate, _HUMAN_CLIP_MS.get(parts[0])),
+            _cap_samples(second, rate, _HUMAN_CLIP_MS.get(parts[1])),
             rate,
         )
         samples = _cap_samples(samples, rate, 500)
     else:
-        filename = _HUMAN_BASE.get(phoneme)
+        filename = _human_file(phoneme, accent)
         if not filename:
-            raise PhonicsError("这个单词含有暂不支持的音素，无法生成真人示范音。")
+            raise PhonicsError("这个单词含有暂不支持的音素，无法生成示范音。")
         samples, rate = _load_human_samples(filename)
         samples = _cap_samples(
             samples,
@@ -443,7 +479,7 @@ def generate_blended_phoneme_audio(
     rate = 22050
     timings: list[dict] = []
     for index, phoneme in enumerate(data.phonemes):
-        audio, sample_rate = _human_phoneme_audio(phoneme)
+        audio, sample_rate = _human_phoneme_audio(phoneme, data.accent)
         rate = sample_rate
         samples = array("h")
         samples.frombytes(audio)
@@ -482,9 +518,12 @@ def generate_blended_phoneme_audio(
     return buffer.getvalue(), timings, int(len(result) / rate * 1000)
 
 
-def generate_single_phoneme_audio(phoneme: str) -> tuple[bytes, str, int]:
+def generate_single_phoneme_audio(
+    phoneme: str,
+    accent: str = "us",
+) -> tuple[bytes, str, int]:
     """Return one human IPA phoneme recording as WAV."""
-    audio, rate = _human_phoneme_audio(phoneme)
+    audio, rate = _human_phoneme_audio(phoneme, accent)
     buffer = io.BytesIO()
     with wave.open(buffer, "wb") as output:
         output.setnchannels(1)
@@ -506,7 +545,7 @@ def generate_phoneme_audio(data: PhonicsData) -> tuple[bytes, str, int]:
     chunks: list[bytes] = []
     sample_rate = 22050
     for phoneme in data.phonemes:
-        audio, rate = _human_phoneme_audio(phoneme)
+        audio, rate = _human_phoneme_audio(phoneme, data.accent)
         sample_rate = rate
         chunks.append(audio)
         chunks.append(b"\x00" * int(rate * _HUMAN_GAP_MS / 1000) * 2)
