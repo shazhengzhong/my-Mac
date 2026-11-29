@@ -738,25 +738,80 @@
   }
 
   async function playSyllableSequence() {
-    naturalRunId += 1;
-    clearNaturalTimers();
     if (!activeCard || !activeCard.syllable_sequence_url) {
       setStatus("这个单词暂时没有可用的拼读音频。", "warning");
       return;
     }
     const card = activeCard;
-    const request = ++audioRequestId;
+    const run = ++naturalRunId;
+    clearNaturalTimers();
     setLoop(false);
-    setStatus("正在生成音节拼读和整词…", "loading");
+    setStatus("正在音节拼读…", "loading");
     try {
-      const payload = await postJson(card.syllable_sequence_url);
-      if (request !== audioRequestId || activeCard !== card) {
+      const syllableUrls = Array.isArray(card.syllable_audio_urls)
+        ? card.syllable_audio_urls
+        : [];
+      const [syllablePayloads, wordPayload] = await Promise.all([
+        Promise.all(syllableUrls.map((url) => postJson(url))),
+        card.word_tts_url ? postJson(card.word_tts_url) : Promise.resolve(null),
+      ]);
+      if (run !== naturalRunId || activeCard !== card) {
         return;
       }
-      await playUrl(payload.audio_url, { autoplay: true });
+      const playWordOnce = async () => {
+        if (!wordPayload || !wordPayload.audio_url) {
+          return;
+        }
+        wordElement.classList.add("is-playing");
+        await playAudioAndWait(
+          wordPayload.audio_url,
+          wordPayload.duration_ms,
+        );
+        wordElement.classList.remove("is-playing");
+      };
+
+      // Whole word first.
+      await playWordOnce();
+      if (run !== naturalRunId || activeCard !== card) {
+        return;
+      }
+
+      // Each syllable, then the whole word again.
+      for (let index = 0; index < syllablePayloads.length; index += 1) {
+        if (run !== naturalRunId || activeCard !== card) {
+          return;
+        }
+        const chip = syllableChipElements[index];
+        if (chip) {
+          chip.classList.add("is-playing");
+        }
+        await playAudioAndWait(
+          syllablePayloads[index].audio_url,
+          syllablePayloads[index].duration_ms,
+        );
+        if (chip) {
+          chip.classList.remove("is-playing");
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 90));
+      }
+      if (run !== naturalRunId || activeCard !== card) {
+        return;
+      }
+      await playWordOnce();
+      if (run === naturalRunId) {
+        setStatus("");
+      }
     } catch (error) {
-      if (request === audioRequestId) {
-        setStatus(error.message || "音节拼读生成失败，请重试。", "error");
+      if (run === naturalRunId) {
+        try {
+          const payload = await postJson(card.syllable_sequence_url);
+          await playUrl(payload.audio_url, { autoplay: true });
+        } catch (fallbackError) {
+          setStatus(
+            fallbackError.message || "音节拼读生成失败，请重试。",
+            "error",
+          );
+        }
       }
     }
   }

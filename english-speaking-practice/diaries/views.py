@@ -53,6 +53,7 @@ from services.pronunciation import (
     accent_label,
     display_ipa,
     normalize_word,
+    phonetic_syllables_for_word,
     syllable_hint,
 )
 from services.syllable_audio import (
@@ -890,6 +891,56 @@ def generate_sentence_tts(request, sentence_id, speed):
     return _sentence_redirect(sentence.version.diary_id, sentence.id)
 
 
+def _syllable_phoneme_groups(phonics, accent):
+    """Phoneme groups per syllable for US and UK display.
+
+    US uses the CMU phonetic syllables. UK has no CMU syllable objects, so
+    borrow the US phone counts when they line up with the spelling syllables;
+    otherwise distribute the UK IPA symbols evenly across spelling syllables.
+    """
+    if accent == "us":
+        return [
+            list(phonemes_for_ipa(item.ipa))
+            for item in phonics.phonetic_syllables
+        ]
+
+    written = list(phonics.syllables)
+    phones = list(phonics.phonemes)
+    if not written or not phones:
+        return []
+    us_syllables = phonetic_syllables_for_word(
+        phonics.normalized_word,
+        "us",
+    )
+    counts = [len(item.phones.split()) for item in us_syllables]
+    if sum(counts) == len(phones) and len(counts) == len(written):
+        pass
+    else:
+        total = len(phones)
+        count = len(written)
+        base, extra = divmod(total, count)
+        counts = [
+            base + (1 if index < extra else 0)
+            for index in range(count)
+        ]
+    groups = []
+    cursor = 0
+    for count in counts:
+        groups.append(phones[cursor : cursor + count])
+        cursor += count
+    return groups
+
+
+def _phonics_for_card(word: str, accent: str):
+    """Use US phoneme data for UK cards until full UK syllable data exists."""
+    data = phonics_for_word(word, accent)
+    if accent == "uk":
+        us_data = phonics_for_word(word, "us")
+        if us_data.phonemes and us_data.phonetic_syllables:
+            return us_data
+    return data
+
+
 @login_required
 @require_POST
 @never_cache
@@ -940,12 +991,19 @@ def word_card(request, token_id):
             ]
 
     accent = request.user.accent
-    phonics = phonics_for_word(token.surface, accent)
+    phonics = _phonics_for_card(token.surface, accent)
     syllables = list(phonics.syllables)
-    phonetic_syllables = [
-        {"ipa": item.ipa, "stressed": item.stressed}
-        for item in phonics.phonetic_syllables
-    ]
+    syllable_phoneme_groups = _syllable_phoneme_groups(phonics, accent)
+    if accent == "us":
+        phonetic_syllables = [
+            {"ipa": item.ipa, "stressed": item.stressed}
+            for item in phonics.phonetic_syllables
+        ]
+    else:
+        phonetic_syllables = [
+            {"ipa": "".join(group), "stressed": False}
+            for group in syllable_phoneme_groups
+        ]
     tts = _tts_status()
     assessment = _assessment_status()
     syllable_audio_urls = []
@@ -961,10 +1019,7 @@ def word_card(request, token_id):
             args=[token.id, "syllable"],
         )
 
-    syllable_phonemes = [
-        list(phonemes_for_ipa(item.ipa))
-        for item in phonics.phonetic_syllables
-    ]
+    syllable_phonemes = syllable_phoneme_groups
     letter_cards = []
     phoneme_cursor = 0
     for index, written_syllable in enumerate(syllables):
@@ -2200,7 +2255,7 @@ def _syllable_sequence_payload(
 def word_syllable_audio(request, token_id, index):
     """Synthesize one syllable, using CMU phonemes when available."""
     token = _owned_token(request, token_id)
-    data = phonics_for_word(token.surface, request.user.accent)
+    data = _phonics_for_card(token.surface, request.user.accent)
     phonetic = list(data.phonetic_syllables)
     if phonetic:
         if index < 0 or index >= len(phonetic):
@@ -2279,7 +2334,7 @@ def word_syllable_audio(request, token_id, index):
 def word_phoneme_audio(request, token_id, index):
     """Synthesize one phoneme card sound."""
     token = _owned_token(request, token_id)
-    data = phonics_for_word(token.surface, request.user.accent)
+    data = _phonics_for_card(token.surface, request.user.accent)
     phonemes = list(data.phonemes)
     if index < 0 or index >= len(phonemes):
         return JsonResponse(
@@ -3109,7 +3164,7 @@ def _phonics_audio_response(request, *, token=None, lookup=None, mode):
         )
 
     display_word = token.surface if token is not None else lookup.display_word
-    data = phonics_for_word(display_word, request.user.accent)
+    data = _phonics_for_card(display_word, request.user.accent)
     if mode in {"phoneme", "natural"} and not data.phonemes:
         return JsonResponse(
             {"ok": False, "error": "这个单词还没有可用的音素数据。"},
